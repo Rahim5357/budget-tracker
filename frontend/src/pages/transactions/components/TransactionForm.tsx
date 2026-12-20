@@ -10,6 +10,7 @@ import { RadioGroup } from '../../../components/ui/RadioGroup'
 import { Select, type SelectOption } from '../../../components/ui/Select'
 import { Textarea } from '../../../components/ui/Textarea'
 import { ROUTES } from '../../../constants/routes'
+import { getCategoryChoices } from '../../../lib/categories'
 import type { Transaction } from '../../../types/transaction'
 import {
   DESCRIPTION_MAX_LENGTH,
@@ -20,7 +21,6 @@ import {
 } from '../constants'
 import type { useAddTransactionForm } from '../hooks/useAddTransactionForm'
 import type { TransactionKind } from '../types'
-import { getCategoryChoices } from '../utils/transactionForm'
 import { ReceiptPicker } from './ReceiptPicker'
 
 interface TransactionFormProps {

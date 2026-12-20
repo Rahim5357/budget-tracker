@@ -4,6 +4,7 @@ import { PageContainer } from '../../components/layout/PageContainer'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { ROUTES } from '../../constants/routes'
 import { todayIsoDate } from '../../lib/date'
+import { parseAmount } from '../../lib/money'
 import { navigate } from '../../router/history'
 import { Link } from '../../router/Link'
 import { useGetTransactionsQuery } from '../../services/transactionsApi'
@@ -13,7 +14,6 @@ import { ThisMonthCard } from './components/ThisMonthCard'
 import { TransactionForm } from './components/TransactionForm'
 import { useAddTransactionForm } from './hooks/useAddTransactionForm'
 import { createAddedTransactionState } from './utils/addedTransactionState'
-import { parseAmount } from './utils/transactionForm'
 
 // Stable fallback so the form's category memo doesn't rerun on every render while loading.
 const NO_TRANSACTIONS: readonly Transaction[] = []

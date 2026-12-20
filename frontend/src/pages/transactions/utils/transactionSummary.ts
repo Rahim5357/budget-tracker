@@ -1,6 +1,6 @@
 import type { Transaction } from '../../../types/transaction'
 import type { TransactionKind } from '../types'
-import { isIncome } from './transactionAmount'
+import { isIncome } from '../../../lib/transactionKind'
 
 /** "YYYY-MM" of a YYYY-MM-DD date. */
 function monthOf(isoDate: string): string {

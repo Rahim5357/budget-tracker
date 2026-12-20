@@ -1,18 +1,10 @@
-import type { NewTransaction, Transaction } from '../../../types/transaction'
-import { DEFAULT_CATEGORIES, PAYMENT_METHOD_OPTIONS } from '../constants'
-import type {
-  TransactionFormErrors,
-  TransactionFormField,
-  TransactionFormValues,
-  TransactionKind,
-} from '../types'
-import { isIncome } from './transactionAmount'
+import { parseAmount } from '../../../lib/money'
+import type { NewTransaction } from '../../../types/transaction'
+import { PAYMENT_METHOD_OPTIONS } from '../constants'
+import type { TransactionFormErrors, TransactionFormField, TransactionFormValues } from '../types'
 
 /** The database column is NUMERIC(12, 2): ten whole digits at most. */
 const MAX_AMOUNT = 9_999_999_999.99
-
-/** Digits with an optional point and up to two decimals. Commas are stripped first. */
-const AMOUNT_PATTERN = /^\d+(\.\d{1,2})?$/
 
 /** API field names (snake_case) for the form fields that differ. */
 const API_FIELD_NAMES: Partial<Record<TransactionFormField, string>> = {
@@ -42,12 +34,6 @@ export function createEmptyTransactionForm(today: string): TransactionFormValues
     receipt: '',
     notes: '',
   }
-}
-
-/** The amount as a number, or null while the text isn't a valid amount yet. */
-export function parseAmount(text: string): number | null {
-  const cleaned = text.replaceAll(',', '').trim()
-  return AMOUNT_PATTERN.test(cleaned) ? Number(cleaned) : null
 }
 
 /** Checks the form before it is sent. Returns an empty object when everything is fine. */
@@ -95,24 +81,4 @@ export function toFormErrors(apiFieldErrors: Record<string, string>): Transactio
     if (message) errors[field] = message
   }
   return errors
-}
-
-/** Category chips for a type: the defaults, then any others already used for that type, without repeats. */
-export function getCategoryChoices(
-  type: TransactionKind,
-  transactions: readonly Transaction[],
-): string[] {
-  const inUse = transactions
-    .filter((transaction) => isIncome(transaction) === (type === 'income'))
-    .map((transaction) => transaction.category.trim())
-    .filter(Boolean)
-    .sort((a, b) => a.localeCompare(b))
-
-  const seen = new Set<string>()
-  return [...DEFAULT_CATEGORIES[type], ...inUse].filter((category) => {
-    const key = category.toLowerCase()
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
 }

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react'
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react'
 import { useDismiss } from '../../hooks/useDismiss'
 import { cn } from '../../lib/cn'
 import { CheckIcon, ChevronDownIcon } from '../icons'
@@ -18,10 +18,14 @@ interface SelectProps<T extends string> {
   value: T
   onValueChange: (value: T) => void
   disabled?: boolean
+  /** Shown, greyed out, while the value matches no option (for example an empty string). */
+  placeholder?: string
   /** Ids of hint or error text that describe the field. */
   describedBy?: string
   /** Marks the value as wrong, for error styling and screen readers. */
   invalid?: boolean
+  /** Reaches the button, for example to focus it from outside. */
+  ref?: Ref<HTMLButtonElement>
   className?: string
 }
 
@@ -38,8 +42,10 @@ export function Select<T extends string>({
   value,
   onValueChange,
   disabled = false,
+  placeholder = '',
   describedBy,
   invalid = false,
+  ref,
   className,
 }: SelectProps<T>) {
   const listboxId = useId()
@@ -153,6 +159,7 @@ export function Select<T extends string>({
   return (
     <div ref={rootRef} className={cn('relative', className)}>
       <button
+        ref={ref}
         id={id}
         type="button"
         role="combobox"
@@ -171,7 +178,9 @@ export function Select<T extends string>({
           isOpen && 'border-primary ring-3 ring-primary/15',
         )}
       >
-        <span className="truncate">{selectedOption?.label ?? ''}</span>
+        <span className={cn('truncate', !selectedOption && 'text-ink-muted/80')}>
+          {selectedOption?.label ?? placeholder}
+        </span>
         <ChevronDownIcon
           className={cn('size-4 shrink-0 text-ink-secondary transition-transform', isOpen && 'rotate-180')}
         />
