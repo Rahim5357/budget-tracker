@@ -18,6 +18,10 @@ interface SelectProps<T extends string> {
   value: T
   onValueChange: (value: T) => void
   disabled?: boolean
+  /** Ids of hint or error text that describe the field. */
+  describedBy?: string
+  /** Marks the value as wrong, for error styling and screen readers. */
+  invalid?: boolean
   className?: string
 }
 
@@ -34,6 +38,8 @@ export function Select<T extends string>({
   value,
   onValueChange,
   disabled = false,
+  describedBy,
+  invalid = false,
   className,
 }: SelectProps<T>) {
   const listboxId = useId()
@@ -154,6 +160,8 @@ export function Select<T extends string>({
         aria-expanded={isOpen}
         aria-controls={listboxId}
         aria-activedescendant={isOpen && activeIndex >= 0 ? optionId(activeIndex) : undefined}
+        aria-describedby={describedBy}
+        aria-invalid={invalid || undefined}
         disabled={disabled}
         onClick={() => (isOpen ? close() : open())}
         onKeyDown={handleKeyDown}

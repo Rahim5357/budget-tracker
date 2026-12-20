@@ -20,6 +20,10 @@ interface DatePickerProps {
   rangeEnd?: string
   /** Which edge of the field the calendar lines up with. Use "end" near the right of the page. */
   align?: 'start' | 'end'
+  /** Ids of hint or error text that describe the field. */
+  describedBy?: string
+  /** Marks the value as wrong, for error styling. */
+  invalid?: boolean
 }
 
 const FOOTER_BUTTON_CLASSES =
@@ -37,6 +41,8 @@ export function DatePicker({
   rangeStart,
   rangeEnd,
   align = 'start',
+  describedBy,
+  invalid = false,
 }: DatePickerProps) {
   const dialogId = useId()
   const valueId = `${dialogId}-value`
@@ -78,6 +84,9 @@ export function DatePicker({
         aria-expanded={isOpen}
         aria-controls={isOpen ? dialogId : undefined}
         aria-labelledby={labelledBy ? `${labelledBy} ${valueId}` : undefined}
+        aria-describedby={describedBy}
+        // A button can't carry aria-invalid; the error text is read through aria-describedby.
+        data-invalid={invalid || undefined}
         onClick={() => setIsOpen((open) => !open)}
         className={cn(
           CONTROL_CLASSES,
