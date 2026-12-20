@@ -26,3 +26,9 @@ export interface Transaction {
   receipt: string | null
   notes: string | null
 }
+
+/** Body of POST /transaction: a transaction before the server gives it an id. */
+export type NewTransactionDto = Omit<TransactionDto, 'id'>
+
+/** A transaction the person is adding, before it has an id. */
+export type NewTransaction = Omit<Transaction, 'id'>

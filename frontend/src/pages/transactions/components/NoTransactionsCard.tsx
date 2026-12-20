@@ -1,16 +1,16 @@
 import { PlusIcon, UploadIcon } from '../../../components/icons'
-import { Button } from '../../../components/ui/Button'
+import { Button, ButtonLink } from '../../../components/ui/Button'
 import { Card } from '../../../components/ui/Card'
 import { EmptyState } from '../../../components/ui/EmptyState'
+import { ROUTES } from '../../../constants/routes'
 import { CSV_EXAMPLE_URL } from '../constants'
 import { TransactionsIllustration } from './TransactionsIllustration'
 
 interface NoTransactionsCardProps {
-  onAddTransaction?: () => void
   onImportCsv?: () => void
 }
 
-export function NoTransactionsCard({ onAddTransaction, onImportCsv }: NoTransactionsCardProps) {
+export function NoTransactionsCard({ onImportCsv }: NoTransactionsCardProps) {
   return (
     <Card className="px-5 py-12 tablet:px-8 tablet:py-16">
       <EmptyState
@@ -20,9 +20,9 @@ export function NoTransactionsCard({ onAddTransaction, onImportCsv }: NoTransact
         description="Add your first expense or income, or bring in your bank statement. Your budgets and reports fill in as soon as there’s something to count."
         actions={
           <>
-            <Button icon={PlusIcon} onClick={onAddTransaction}>
+            <ButtonLink icon={PlusIcon} to={ROUTES.addTransaction.path}>
               Add transaction
-            </Button>
+            </ButtonLink>
             <Button variant="secondary" icon={UploadIcon} onClick={onImportCsv}>
               Import CSV
             </Button>

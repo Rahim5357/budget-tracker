@@ -3,6 +3,7 @@ import { ROUTES, type RouteKey } from '../constants/routes'
 
 // Each page is split into its own chunk and only downloaded when first visited.
 const TransactionsPage = lazy(() => import('../pages/transactions/TransactionsPage'))
+const AddTransactionPage = lazy(() => import('../pages/transactions/AddTransactionPage'))
 const ComingSoonPage = lazy(() => import('../pages/ComingSoonPage'))
 
 interface RouteOutletProps {
@@ -14,6 +15,8 @@ export function RouteOutlet({ routeKey }: RouteOutletProps) {
   switch (routeKey) {
     case 'transactions':
       return <TransactionsPage />
+    case 'addTransaction':
+      return <AddTransactionPage />
     case 'dashboard':
     case 'budgets':
     case 'reports':
