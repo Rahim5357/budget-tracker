@@ -1,10 +1,5 @@
+import { isIncome } from '../../../lib/transactionKind'
 import type { Transaction } from '../../../types/transaction'
-
-const INCOME_TYPE = 'income'
-
-export function isIncome(transaction: Pick<Transaction, 'type'>): boolean {
-  return transaction.type.trim().toLowerCase() === INCOME_TYPE
-}
 
 /** Positive for income, negative for expenses, whatever sign the stored amount has. */
 export function getSignedAmount(transaction: Pick<Transaction, 'type' | 'amount'>): number {

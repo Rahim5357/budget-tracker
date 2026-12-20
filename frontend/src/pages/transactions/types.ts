@@ -1,3 +1,7 @@
+import type { TransactionKind } from '../../types/transaction'
+
+export type { TransactionKind }
+
 export type TransactionTypeFilter = 'all' | 'income' | 'expense'
 
 export interface TransactionFilters {
@@ -18,7 +22,6 @@ export interface ActiveFilter {
   label: string
 }
 
-export type TransactionKind = 'expense' | 'income'
 
 export type RepeatFrequency = 'never' | 'daily' | 'weekly' | 'monthly' | 'yearly'
 

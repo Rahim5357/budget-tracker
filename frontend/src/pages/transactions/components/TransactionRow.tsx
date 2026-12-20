@@ -4,7 +4,8 @@ import { IconButton } from '../../../components/ui/IconButton'
 import { cn } from '../../../lib/cn'
 import { capitalize, formatShortDate, formatSignedCurrency } from '../../../lib/format'
 import type { Transaction } from '../../../types/transaction'
-import { getSignedAmount, isIncome } from '../utils/transactionAmount'
+import { isIncome } from '../../../lib/transactionKind'
+import { getSignedAmount } from '../utils/transactionAmount'
 import { BODY_CELL_CLASSES } from './tableStyles'
 
 interface TransactionRowProps {

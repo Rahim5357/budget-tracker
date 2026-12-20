@@ -1,3 +1,6 @@
+/** The two kinds of transaction the app records. The API stores these as plain strings. */
+export type TransactionKind = 'expense' | 'income'
+
 /** A transaction exactly as the API sends it (snake_case, ISO date string). */
 export interface TransactionDto {
   id: string

@@ -3,9 +3,6 @@ import type { RepeatFrequency, TransactionKind, TransactionTypeFilter } from './
 
 export const CSV_EXAMPLE_URL = '/examples/transactions-example.csv'
 
-/** Budgets warn once a category reaches this share of its limit. */
-export const BUDGET_WARNING_PERCENT = 80
-
 export const TRANSACTIONS_PAGE_SIZE = 12
 
 export const ALL_CATEGORIES_OPTION: SelectOption = { value: '', label: 'All categories' }
@@ -35,12 +32,6 @@ export const REPEAT_OPTIONS: readonly SelectOption<RepeatFrequency>[] = [
   { value: 'monthly', label: 'Monthly' },
   { value: 'yearly', label: 'Yearly' },
 ]
-
-/** Category chips offered for each type. Categories already used in transactions are added after these. */
-export const DEFAULT_CATEGORIES: Readonly<Record<TransactionKind, readonly string[]>> = {
-  expense: ['Food & groceries', 'Transport', 'Shopping', 'Utilities', 'Entertainment', 'Health', 'Rent'],
-  income: ['Salary', 'Freelance', 'Interest', 'Refund', 'Gift'],
-}
 
 /** File types the receipt picker accepts. */
 export const RECEIPT_ACCEPT = 'image/*,application/pdf'

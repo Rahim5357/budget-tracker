@@ -2,7 +2,7 @@ import { getMonthRange, isWholeMonth } from '../../../lib/date'
 import { capitalize, formatDate, formatMonthYear } from '../../../lib/format'
 import type { Transaction } from '../../../types/transaction'
 import type { ActiveFilter, TransactionFilters } from '../types'
-import { isIncome } from './transactionAmount'
+import { isIncome } from '../../../lib/transactionKind'
 
 export const EMPTY_FILTERS: TransactionFilters = {
   search: '',
