@@ -9,6 +9,8 @@ const NAVIGATE_EVENT = 'app:navigate'
 
 interface NavigateOptions {
   replace?: boolean
+  /** Data for the next page, kept in the history entry (so it must be serialisable). */
+  state?: unknown
 }
 
 function subscribe(onChange: () => void): () => void {
@@ -18,6 +20,16 @@ function subscribe(onChange: () => void): () => void {
     window.removeEventListener('popstate', onChange)
     window.removeEventListener(NAVIGATE_EVENT, onChange)
   }
+}
+
+/** The state the current history entry was created with (see `navigate`). */
+export function getHistoryState(): unknown {
+  return window.history.state
+}
+
+/** Drops the current entry's state, so a reload or Back doesn't act on it again. */
+export function clearHistoryState(): void {
+  window.history.replaceState(null, '', window.location.href)
 }
 
 function getPathname(): string {
@@ -33,12 +45,12 @@ export function usePathname(): string {
   return normalizePath(useSyncExternalStore(subscribe, getPathname))
 }
 
-export function navigate(to: string, { replace = false }: NavigateOptions = {}): void {
+export function navigate(to: string, { replace = false, state = null }: NavigateOptions = {}): void {
   if (to === window.location.pathname) return
   if (replace) {
-    window.history.replaceState(null, '', to)
+    window.history.replaceState(state, '', to)
   } else {
-    window.history.pushState(null, '', to)
+    window.history.pushState(state, '', to)
   }
   window.dispatchEvent(new Event(NAVIGATE_EVENT))
 }
