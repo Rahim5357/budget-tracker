@@ -1,25 +1,24 @@
 import { DownloadIcon, PlusIcon } from '../../../components/icons'
-import { Button } from '../../../components/ui/Button'
+import { Button, ButtonLink } from '../../../components/ui/Button'
+import { ROUTES } from '../../../constants/routes'
 
 interface TransactionsHeaderActionsProps {
   onExport: () => void
   canExport: boolean
-  onAddTransaction?: () => void
 }
 
 export function TransactionsHeaderActions({
   onExport,
   canExport,
-  onAddTransaction,
 }: TransactionsHeaderActionsProps) {
   return (
     <>
       <Button variant="secondary" icon={DownloadIcon} onClick={onExport} disabled={!canExport}>
         Export CSV
       </Button>
-      <Button icon={PlusIcon} onClick={onAddTransaction}>
+      <ButtonLink icon={PlusIcon} to={ROUTES.addTransaction.path}>
         Add transaction
-      </Button>
+      </ButtonLink>
     </>
   )
 }
