@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AlertCircleIcon } from '../../../components/icons'
+import { AlertCircleIcon, CheckCircleIcon } from '../../../components/icons'
 import { Button } from '../../../components/ui/Button'
 import { Card } from '../../../components/ui/Card'
 import { Checkbox } from '../../../components/ui/Checkbox'
@@ -8,6 +8,7 @@ import { Input } from '../../../components/ui/Input'
 import { Select, type SelectOption } from '../../../components/ui/Select'
 import { SelectAddOption } from '../../../components/ui/SelectAddOption'
 import { Skeleton } from '../../../components/ui/Skeleton'
+import { formatCurrency } from '../../../lib/format'
 import { BUDGET_PERIOD_OPTIONS, BUDGET_PERIOD_UNITS } from '../constants'
 import type { useBudgetForm } from '../hooks/useBudgetForm'
 import { getAlertOptions, getPeriodLabel, parseAlertPercent } from '../utils/budgetForm'
@@ -55,8 +56,8 @@ function SetBudgetSkeleton() {
 type SetBudgetFormProps = Omit<SetBudgetCardProps, 'isLoading'>
 
 function SetBudgetForm({ form, categoryOptions, onAddCategory }: SetBudgetFormProps) {
-  const { categoryRef, limitRef, values, setValue, errors, isSaveUnavailable, handleSubmit } = form
-  // Alert levels added from the menu's "Custom %" row. Kept only here until budgets can be saved.
+  const { categoryRef, limitRef, values, setValue, errors, submitError, savedBudget, isSaving, handleSubmit } = form
+  // Alert levels added from the menu's "Custom percentage" row, for this visit. A saved budget keeps its own.
   const [addedAlertPercents, setAddedAlertPercents] = useState<readonly number[]>([])
   const alertOptions = useMemo(() => getAlertOptions(addedAlertPercents), [addedAlertPercents])
 
@@ -155,16 +156,28 @@ function SetBudgetForm({ form, categoryOptions, onAddCategory }: SetBudgetFormPr
       />
 
       <div className="flex flex-col gap-3">
-        <Button type="submit" className="w-full">
-          Save budget
+        <Button type="submit" disabled={isSaving} className="w-full">
+          {isSaving ? 'Saving…' : 'Save budget'}
         </Button>
         {/* Always present so the message is announced when it appears. */}
-        <div role="status">
-          {isSaveUnavailable && (
-            <p className="flex items-start gap-2 rounded-control bg-warning-bg px-3.5 py-3 text-helper text-warning-text">
+        <div role="status" className="empty:absolute">
+          {savedBudget && (
+            <p className="flex items-start gap-2 rounded-control bg-primary-tint px-3.5 py-3 text-helper text-ink">
+              <CheckCircleIcon className="mt-0.5 size-4 shrink-0 text-primary" strokeWidth={2} />
+              <span>
+                <span className="font-semibold">Budget saved.</span> {savedBudget.category},{' '}
+                {formatCurrency(savedBudget.limit)} a {BUDGET_PERIOD_UNITS[savedBudget.period]}.
+              </span>
+            </p>
+          )}
+        </div>
+        <div role="alert" className="empty:absolute">
+          {submitError && (
+            <p className="flex items-start gap-2 rounded-control bg-danger-bg px-3.5 py-3 text-helper text-danger-text">
               <AlertCircleIcon className="mt-0.5 size-4 shrink-0" strokeWidth={2} />
-              Budgets can’t be saved yet, because the budgets API hasn’t been added. Your entries stay
-              here.
+              <span>
+                <span className="font-semibold">Couldn’t save the budget.</span> {submitError}
+              </span>
             </p>
           )}
         </div>
