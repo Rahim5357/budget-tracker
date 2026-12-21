@@ -52,6 +52,22 @@ class Budget(BudgetCreate):
     id: UUID
 
 
+
+# category
+class CategoryCreate(BaseModel):
+    """Fields the client sends when creating a category (no id)."""
+
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class Category(CategoryCreate):
+    """A stored category, with a server-generated UUID."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+
+
 # Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
     """Standard shape for every API response."""
