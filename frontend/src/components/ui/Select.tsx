@@ -1,8 +1,21 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type Ref } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+  type Ref,
+} from 'react'
 import { useDismiss } from '../../hooks/useDismiss'
 import { cn } from '../../lib/cn'
 import { CheckIcon, ChevronDownIcon } from '../icons'
 import { CONTROL_CLASSES, POPOVER_CLASSES } from './controlStyles'
+import { SelectMenuContext } from './selectMenu'
 
 export interface SelectOption<T extends string = string> {
   value: T
@@ -26,10 +39,18 @@ interface SelectProps<T extends string> {
   invalid?: boolean
   /** Reaches the button, for example to focus it from outside. */
   ref?: Ref<HTMLButtonElement>
+  /**
+   * Extra controls pinned under the options, such as "New category". Rendered only while the
+   * menu is open, so its state resets each time; they can close it with `useSelectMenu`.
+   * Tab from the button moves into it.
+   */
+  footer?: ReactNode
   className?: string
 }
 
 const TYPEAHEAD_RESET_MS = 500
+/** Gap between the button and the menu, and the least room to keep from the viewport edge. */
+const MENU_OFFSET_PX = 8
 
 /**
  * A styled single-choice dropdown following the WAI-ARIA "select-only combobox" pattern.
@@ -46,15 +67,20 @@ export function Select<T extends string>({
   describedBy,
   invalid = false,
   ref,
+  footer,
   className,
 }: SelectProps<T>) {
   const listboxId = useId()
   const rootRef = useRef<HTMLDivElement>(null)
+  const buttonRef = useRef<HTMLButtonElement | null>(null)
+  const popupRef = useRef<HTMLDivElement>(null)
+  const footerRef = useRef<HTMLDivElement>(null)
   const listboxRef = useRef<HTMLUListElement>(null)
   const typeahead = useRef({ query: '', timer: 0 })
 
   const [isOpen, setIsOpen] = useState(false)
   const [activeIndex, setActiveIndex] = useState(-1)
+  const [opensUp, setOpensUp] = useState(false)
 
   const selectedIndex = options.findIndex((option) => option.value === value)
   const selectedOption = options[selectedIndex]
@@ -67,6 +93,26 @@ export function Select<T extends string>({
   }
 
   const close = () => setIsOpen(false)
+
+  const closeAndRefocus = useCallback(() => {
+    setIsOpen(false)
+    buttonRef.current?.focus()
+  }, [])
+  const menuContext = useMemo(() => ({ closeMenu: closeAndRefocus }), [closeAndRefocus])
+
+  /** Shares the button with the caller's ref as well as this component's own. */
+  const setButtonRef = (node: HTMLButtonElement | null) => {
+    buttonRef.current = node
+    if (typeof ref === 'function') ref(node)
+    else if (ref) ref.current = node
+  }
+
+  // Close when focus moves to something outside, for example by tabbing out of the footer.
+  // A null target (a click on blank space) is left to useDismiss.
+  const handleBlur = (event: FocusEvent<HTMLDivElement>) => {
+    const next = event.relatedTarget
+    if (isOpen && next && !rootRef.current?.contains(next)) close()
+  }
 
   const choose = (index: number) => {
     const option = options[index]
@@ -94,6 +140,17 @@ export function Select<T extends string>({
   }
 
   useDismiss(rootRef, isOpen, close)
+
+  // Open upward when the menu doesn't fit below the button but fits better above. Measured
+  // before paint, so the menu never flashes in the wrong place.
+  useLayoutEffect(() => {
+    if (!isOpen || !rootRef.current || !popupRef.current) return
+    const button = rootRef.current.getBoundingClientRect()
+    const menuHeight = popupRef.current.offsetHeight + MENU_OFFSET_PX * 2
+    const spaceBelow = window.innerHeight - button.bottom
+    const spaceAbove = button.top
+    setOpensUp(spaceBelow < menuHeight && spaceAbove > spaceBelow)
+  }, [isOpen])
 
   // Keep the highlighted option in view while moving through a long list.
   useEffect(() => {
@@ -145,9 +202,17 @@ export function Select<T extends string>({
         event.preventDefault()
         close()
         break
-      case 'Tab':
-        close()
+      case 'Tab': {
+        const footerControl =
+          !event.shiftKey && footerRef.current?.querySelector<HTMLElement>('button, input, [tabindex]')
+        if (footerControl) {
+          event.preventDefault()
+          footerControl.focus()
+        } else {
+          close()
+        }
         break
+      }
       default:
         if (isPrintable) {
           const match = findByTypeahead(key)
@@ -157,9 +222,9 @@ export function Select<T extends string>({
   }
 
   return (
-    <div ref={rootRef} className={cn('relative', className)}>
+    <div ref={rootRef} onBlur={handleBlur} className={cn('relative', className)}>
       <button
-        ref={ref}
+        ref={setButtonRef}
         id={id}
         type="button"
         role="combobox"
@@ -186,48 +251,59 @@ export function Select<T extends string>({
         />
       </button>
 
-      <ul
-        ref={listboxRef}
-        id={listboxId}
-        role="listbox"
-        tabIndex={-1}
-        aria-labelledby={labelledBy ?? id}
+      <div
+        ref={popupRef}
         hidden={!isOpen}
         className={cn(
           POPOVER_CLASSES,
-          'absolute top-full left-0 z-30 mt-2 max-h-[300px] w-max max-w-[min(20rem,calc(100vw-2rem))] min-w-full overflow-y-auto overscroll-contain p-1.5',
+          'absolute left-0 z-30 w-max max-w-[min(20rem,calc(100vw-2rem))] min-w-full p-1.5',
+          opensUp ? 'bottom-full mb-2' : 'top-full mt-2',
         )}
       >
-        {options.map((option, index) => {
-          const isSelected = index === selectedIndex
-          const isActive = index === activeIndex
+        <ul
+          ref={listboxRef}
+          id={listboxId}
+          role="listbox"
+          tabIndex={-1}
+          aria-labelledby={labelledBy ?? id}
+          className="max-h-[300px] overflow-y-auto overscroll-contain"
+        >
+          {options.map((option, index) => {
+            const isSelected = index === selectedIndex
+            const isActive = index === activeIndex
 
-          return (
-            <li
-              key={option.value}
-              id={optionId(index)}
-              role="option"
-              aria-selected={isSelected}
-              // Keep focus on the button so keyboard handling keeps working.
-              onMouseDown={(event) => event.preventDefault()}
-              onMouseMove={() => setActiveIndex(index)}
-              onClick={() => choose(index)}
-              className={cn(
-                'flex h-10 cursor-pointer items-center justify-between gap-3 rounded-nav px-3 text-body',
-                isSelected
-                  ? 'bg-primary-tint font-semibold text-primary'
-                  : isActive
-                    ? 'bg-background text-ink'
-                    : 'text-ink',
-                isSelected && isActive && 'bg-primary/15',
-              )}
-            >
-              <span className="truncate">{option.label}</span>
-              {isSelected && <CheckIcon className="size-[18px] shrink-0" strokeWidth={2.25} />}
-            </li>
-          )
-        })}
-      </ul>
+            return (
+              <li
+                key={option.value}
+                id={optionId(index)}
+                role="option"
+                aria-selected={isSelected}
+                // Keep focus on the button so keyboard handling keeps working.
+                onMouseDown={(event) => event.preventDefault()}
+                onMouseMove={() => setActiveIndex(index)}
+                onClick={() => choose(index)}
+                className={cn(
+                  'flex h-10 cursor-pointer items-center justify-between gap-3 rounded-nav px-3 text-body',
+                  isSelected
+                    ? 'bg-primary-tint font-semibold text-primary'
+                    : isActive
+                      ? 'bg-background text-ink'
+                      : 'text-ink',
+                  isSelected && isActive && 'bg-primary/15',
+                )}
+              >
+                <span className="truncate">{option.label}</span>
+                {isSelected && <CheckIcon className="size-[18px] shrink-0" strokeWidth={2.25} />}
+              </li>
+            )
+          })}
+        </ul>
+        {isOpen && footer && (
+          <div ref={footerRef}>
+            <SelectMenuContext value={menuContext}>{footer}</SelectMenuContext>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -1,7 +1,7 @@
-export type BudgetPeriod = 'monthly' | 'weekly' | 'yearly'
+export type BudgetPeriod = 'weekly' | 'monthly' | 'quarterly' | 'yearly'
 
 /** The unit a period repeats in, for wording such as "next month". */
-export type BudgetPeriodUnit = 'month' | 'week' | 'year'
+export type BudgetPeriodUnit = 'week' | 'month' | 'quarter' | 'year'
 
 /** What the Set a budget form holds. The limit stays text until it is checked. */
 export interface BudgetFormValues {

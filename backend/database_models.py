@@ -2,7 +2,7 @@ import datetime
 import uuid
 from decimal import Decimal
 
-from sqlalchemy import Date, Numeric, String
+from sqlalchemy import Date, Integer, Numeric, String
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -29,3 +29,17 @@ class TransactionDB(Base):
     repeat: Mapped[str] = mapped_column(String, nullable=False)
     receipt: Mapped[str | None] = mapped_column(String, nullable=True)
     notes: Mapped[str | None] = mapped_column(String, nullable=True)
+
+class BudgetDB(Base):
+    """Database table for budgets."""
+
+    __tablename__ = "budgets"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    category: Mapped[str] = mapped_column(String, nullable=False)
+    limit_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    period: Mapped[str] = mapped_column(String, nullable=False)  # "weekly", "monthly", "quarterly" or "yearly"
+    alert_percent: Mapped[int] = mapped_column(Integer, nullable=False, default=80)  # 1 to 100
+    roll_unused_amount: Mapped[bool] = mapped_column(nullable=False, default=True)

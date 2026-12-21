@@ -1,3 +1,4 @@
+import { useMemo, useState } from 'react'
 import { AlertCircleIcon } from '../../../components/icons'
 import { Button } from '../../../components/ui/Button'
 import { Card } from '../../../components/ui/Card'
@@ -5,14 +6,17 @@ import { Checkbox } from '../../../components/ui/Checkbox'
 import { Field } from '../../../components/ui/Field'
 import { Input } from '../../../components/ui/Input'
 import { Select, type SelectOption } from '../../../components/ui/Select'
+import { SelectAddOption } from '../../../components/ui/SelectAddOption'
 import { Skeleton } from '../../../components/ui/Skeleton'
-import { BUDGET_ALERT_OPTIONS, BUDGET_PERIOD_OPTIONS, BUDGET_PERIOD_UNITS } from '../constants'
+import { BUDGET_PERIOD_OPTIONS, BUDGET_PERIOD_UNITS } from '../constants'
 import type { useBudgetForm } from '../hooks/useBudgetForm'
-import { getPeriodLabel } from '../utils/budgetForm'
+import { getAlertOptions, getPeriodLabel, parseAlertPercent } from '../utils/budgetForm'
 
 interface SetBudgetCardProps {
   form: ReturnType<typeof useBudgetForm>
   categoryOptions: readonly SelectOption[]
+  /** Adds a category from the menu's "New category" row and selects it. */
+  onAddCategory: (name: string) => void
   /** Shows placeholder fields while the page's data loads. */
   isLoading: boolean
 }
@@ -20,12 +24,16 @@ interface SetBudgetCardProps {
 const FIELD_LABEL_WIDTHS = ['w-[24%]', 'w-[37%]', 'w-[19%]', 'w-[27%]']
 
 /** The side panel for adding a budget. */
-export function SetBudgetCard({ form, categoryOptions, isLoading }: SetBudgetCardProps) {
+export function SetBudgetCard({ form, categoryOptions, onAddCategory, isLoading }: SetBudgetCardProps) {
   return (
-    <Card className="p-5 tablet:p-6">
+    <Card clip={false} className="p-5 tablet:p-6">
       <h2 className="font-display text-section font-semibold text-ink">Set a budget</h2>
       <p className="mt-1 text-[0.875rem] leading-5 text-ink-muted">Get alerted before you overspend.</p>
-      {isLoading ? <SetBudgetSkeleton /> : <SetBudgetForm form={form} categoryOptions={categoryOptions} />}
+      {isLoading ? (
+        <SetBudgetSkeleton />
+      ) : (
+        <SetBudgetForm form={form} categoryOptions={categoryOptions} onAddCategory={onAddCategory} />
+      )}
     </Card>
   )
 }
@@ -44,13 +52,20 @@ function SetBudgetSkeleton() {
   )
 }
 
-interface SetBudgetFormProps {
-  form: ReturnType<typeof useBudgetForm>
-  categoryOptions: readonly SelectOption[]
-}
+type SetBudgetFormProps = Omit<SetBudgetCardProps, 'isLoading'>
 
-function SetBudgetForm({ form, categoryOptions }: SetBudgetFormProps) {
+function SetBudgetForm({ form, categoryOptions, onAddCategory }: SetBudgetFormProps) {
   const { categoryRef, limitRef, values, setValue, errors, isSaveUnavailable, handleSubmit } = form
+  // Alert levels added from the menu's "Custom %" row. Kept only here until budgets can be saved.
+  const [addedAlertPercents, setAddedAlertPercents] = useState<readonly number[]>([])
+  const alertOptions = useMemo(() => getAlertOptions(addedAlertPercents), [addedAlertPercents])
+
+  const addAlertPercent = (text: string) => {
+    const percent = parseAlertPercent(text)
+    if (percent === null) return
+    setAddedAlertPercents((previous) => (previous.includes(percent) ? previous : [...previous, percent]))
+    setValue('alertPercent', String(percent))
+  }
 
   return (
     <form noValidate aria-label="Set a budget" onSubmit={handleSubmit} className="mt-5 flex flex-col gap-5">
@@ -66,6 +81,26 @@ function SetBudgetForm({ form, categoryOptions }: SetBudgetFormProps) {
             onValueChange={(category) => setValue('category', category)}
             describedBy={describedBy}
             invalid={Boolean(errors.category)}
+            footer={
+              <SelectAddOption
+                label="New category"
+                inputLabel="New category name"
+                placeholder="e.g. Education"
+                onAdd={onAddCategory}
+              />
+            }
+          />
+        )}
+      </Field>
+
+      <Field label="Period">
+        {(id, labelId) => (
+          <Select
+            id={id}
+            labelledBy={labelId}
+            options={BUDGET_PERIOD_OPTIONS}
+            value={values.period}
+            onValueChange={(period) => setValue('period', period)}
           />
         )}
       </Field>
@@ -89,26 +124,25 @@ function SetBudgetForm({ form, categoryOptions }: SetBudgetFormProps) {
         )}
       </Field>
 
-      <Field label="Period">
-        {(id, labelId) => (
-          <Select
-            id={id}
-            labelledBy={labelId}
-            options={BUDGET_PERIOD_OPTIONS}
-            value={values.period}
-            onValueChange={(period) => setValue('period', period)}
-          />
-        )}
-      </Field>
-
       <Field label="Alert me at">
         {(id, labelId) => (
           <Select
             id={id}
             labelledBy={labelId}
-            options={BUDGET_ALERT_OPTIONS}
+            options={alertOptions}
             value={values.alertPercent}
             onValueChange={(percent) => setValue('alertPercent', percent)}
+            footer={
+              <SelectAddOption
+                label="Custom percentage"
+                inputLabel="Custom alert percentage, 1 to 100"
+                placeholder="e.g. 75"
+                inputMode="numeric"
+                maxLength={3}
+                isValid={(text) => parseAlertPercent(text) !== null}
+                onAdd={addAlertPercent}
+              />
+            }
           />
         )}
       </Field>

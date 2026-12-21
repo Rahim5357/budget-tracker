@@ -1,9 +1,9 @@
 import datetime
 from uuid import UUID
 
-from typing import Generic, TypeVar
+from typing import Annotated, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 T = TypeVar("T")
 
@@ -29,7 +29,30 @@ class Transactions(TransactionCreate):
 
     id: UUID
 
+BudgetPeriod = Literal["weekly", "monthly", "quarterly", "yearly"]
 
+
+class BudgetCreate(BaseModel):
+    """Fields the client sends when creating a budget (no id)."""
+
+    category: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+    # Same ceiling as the NUMERIC(12, 2) column, so a huge number is a 422, not a 500
+    limit_amount: Annotated[float, Field(gt=0, le=9_999_999_999.99)]
+    period: BudgetPeriod = "monthly"
+    # Warn once spending reaches this share of the limit (1 to 100)
+    alert_percent: Annotated[int, Field(ge=1, le=100)] = 80
+    # Carry what wasn't spent into the next period
+    roll_unused_amount: bool = True
+
+class Budget(BudgetCreate):
+    """A stored budget, with a server-generated UUID."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+
+
+# Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
     """Standard shape for every API response."""
 
