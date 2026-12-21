@@ -21,15 +21,24 @@ export default function BudgetsPage() {
   const { data: transactions = NO_TRANSACTIONS, isLoading } = useGetTransactionsQuery()
   const [month] = useState(() => formatMonthYear(todayIsoDate()))
   const form = useBudgetForm()
+  // Categories added from the form's menu. Kept only on this page until there is an API for them.
+  const [addedCategories, setAddedCategories] = useState<readonly string[]>([])
 
   const categoryOptions = useMemo<SelectOption[]>(
     () =>
-      getCategoryChoices('expense', transactions).map((category) => ({
+      [...getCategoryChoices('expense', transactions), ...addedCategories].map((category) => ({
         value: category,
         label: category,
       })),
-    [transactions],
+    [transactions, addedCategories],
   )
+
+  /** Selects the named category, adding it first unless one with that name (any case) exists. */
+  const addCategory = (name: string) => {
+    const existing = categoryOptions.find((option) => option.value.toLowerCase() === name.toLowerCase())
+    if (!existing) setAddedCategories((previous) => [...previous, name])
+    form.setValue('category', existing?.value ?? name)
+  }
 
   return (
     <PageContainer width="wide">
@@ -43,7 +52,12 @@ export default function BudgetsPage() {
         ) : (
           <NoBudgetsCard onCreateBudget={form.focusCategory} onPickCategory={form.startWithCategory} />
         )}
-        <SetBudgetCard form={form} categoryOptions={categoryOptions} isLoading={isLoading} />
+        <SetBudgetCard
+          form={form}
+          categoryOptions={categoryOptions}
+          onAddCategory={addCategory}
+          isLoading={isLoading}
+        />
       </div>
     </PageContainer>
   )

@@ -6,19 +6,19 @@ import type { BudgetPeriod, BudgetPeriodUnit } from './types'
 export const BUDGET_WARNING_PERCENT = 80
 
 export const BUDGET_PERIOD_OPTIONS: readonly SelectOption<BudgetPeriod>[] = [
-  { value: 'monthly', label: 'Monthly' },
   { value: 'weekly', label: 'Weekly' },
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'quarterly', label: 'Quarterly' },
   { value: 'yearly', label: 'Yearly' },
 ]
 
-export const BUDGET_ALERT_OPTIONS: readonly SelectOption[] = [50, 70, 80, 90, 100].map((percent) => ({
-  value: String(percent),
-  label: `${percent}% of limit`,
-}))
+/** Alert levels offered before the person adds their own. */
+export const BUDGET_ALERT_PERCENTS: readonly number[] = [50, 70, 80, 90, 100]
 
 export const BUDGET_PERIOD_UNITS: Readonly<Record<BudgetPeriod, BudgetPeriodUnit>> = {
-  monthly: 'month',
   weekly: 'week',
+  monthly: 'month',
+  quarterly: 'quarter',
   yearly: 'year',
 }
 
