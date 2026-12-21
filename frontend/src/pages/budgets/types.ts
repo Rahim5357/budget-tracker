@@ -1,4 +1,6 @@
-export type BudgetPeriod = 'weekly' | 'monthly' | 'quarterly' | 'yearly'
+import type { BudgetPeriod } from '../../types/budget'
+
+export type { BudgetPeriod }
 
 /** The unit a period repeats in, for wording such as "next month". */
 export type BudgetPeriodUnit = 'week' | 'month' | 'quarter' | 'year'
@@ -15,3 +17,16 @@ export interface BudgetFormValues {
 }
 
 export type BudgetFormErrors = Partial<Record<'category' | 'limit', string>>
+
+/** Where a budget stands: under its alert level, at or past it, or past the limit. */
+export type BudgetStatus = 'on-track' | 'near-limit' | 'over'
+
+/** A budget's spending in its current period. */
+export interface BudgetProgress {
+  spent: number
+  /** What's left of the limit; negative once over. */
+  left: number
+  /** Share of the limit spent, as a percentage. Can pass 100. */
+  percent: number
+  status: BudgetStatus
+}
