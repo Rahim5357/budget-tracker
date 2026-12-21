@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from database import engine, get_db
-from database_models import Base, TransactionDB
+from database_models import Base, TransactionDB, BudgetDB
 from models import ApiResponse, TransactionCreate, Transactions
+from models import BudgetCreate, Budget
 
 
 @asynccontextmanager
@@ -90,4 +91,32 @@ def create_transaction(transaction_data: TransactionCreate, db: Session = Depend
         message="Transaction created successfully",
         isError=False,
         data=Transactions.model_validate(new_transaction),
+    )
+
+
+
+# Budgets
+
+@app.get("/budgets", response_model=ApiResponse[list[Budget]])
+def get_budgets(db: Session = Depends(get_db)):
+    rows = db.scalars(select(BudgetDB)).all()
+    return ApiResponse(
+        status="success",
+        message="Budgets fetched successfully",
+        isError=False,
+        data=[Budget.model_validate(row) for row in rows],
+    )
+
+
+@app.post("/budget", response_model=ApiResponse[Budget], status_code=201)
+def create_budget(budget_data: BudgetCreate, db: Session = Depends(get_db)):
+    new_budget = BudgetDB(**budget_data.model_dump())
+    db.add(new_budget)
+    db.commit()
+    db.refresh(new_budget)
+    return ApiResponse(
+        status="success",
+        message="Budget created successfully",
+        isError=False,
+        data=Budget.model_validate(new_budget),
     )
