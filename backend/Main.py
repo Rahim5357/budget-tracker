@@ -1,10 +1,10 @@
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, Request
+from fastapi import Depends, FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
@@ -99,7 +99,8 @@ def create_transaction(transaction_data: TransactionCreate, db: Session = Depend
 
 @app.get("/budgets", response_model=ApiResponse[list[Budget]])
 def get_budgets(db: Session = Depends(get_db)):
-    rows = db.scalars(select(BudgetDB)).all()
+    # Alphabetical by category, so the order stays the same between loads
+    rows = db.scalars(select(BudgetDB).order_by(func.lower(BudgetDB.category), BudgetDB.period)).all()
     return ApiResponse(
         status="success",
         message="Budgets fetched successfully",
@@ -110,6 +111,19 @@ def get_budgets(db: Session = Depends(get_db)):
 
 @app.post("/budget", response_model=ApiResponse[Budget], status_code=201)
 def create_budget(budget_data: BudgetCreate, db: Session = Depends(get_db)):
+    # One budget per category and period: a second "Food, monthly" would make it unclear which limit applies
+    duplicate = db.scalar(
+        select(BudgetDB).where(
+            func.lower(BudgetDB.category) == budget_data.category.lower(),
+            BudgetDB.period == budget_data.period,
+        )
+    )
+    if duplicate:
+        raise HTTPException(
+            status_code=409,
+            detail=f"You already have a {duplicate.period} budget for {duplicate.category}.",
+        )
+
     new_budget = BudgetDB(**budget_data.model_dump())
     db.add(new_budget)
     db.commit()
