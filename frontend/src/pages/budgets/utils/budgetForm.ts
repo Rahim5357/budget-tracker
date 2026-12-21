@@ -1,5 +1,6 @@
 import type { SelectOption } from '../../../components/ui/Select'
 import { parseAmount } from '../../../lib/money'
+import type { Budget, NewBudget } from '../../../types/budget'
 import { BUDGET_ALERT_PERCENTS, BUDGET_PERIOD_OPTIONS, BUDGET_WARNING_PERCENT } from '../constants'
 import type { BudgetFormErrors, BudgetFormValues, BudgetPeriod } from '../types'
 
@@ -47,5 +48,44 @@ export function validateBudgetForm(values: BudgetFormValues): BudgetFormErrors {
   else if (limit <= 0) errors.limit = 'The limit must be more than zero.'
   else if (limit > MAX_LIMIT) errors.limit = 'That limit is too large.'
 
+  return errors
+}
+
+/** The form's values as a budget to save. Call only once `validateBudgetForm` passes. */
+export function toNewBudget(values: BudgetFormValues): NewBudget {
+  return {
+    category: values.category.trim(),
+    limit: parseAmount(values.limit) ?? 0,
+    period: values.period,
+    alertPercent: parseAlertPercent(values.alertPercent) ?? BUDGET_WARNING_PERCENT,
+    rollover: values.rollover,
+  }
+}
+
+/** A saved budget with the same category (any case) and period, which the API would refuse. */
+export function findDuplicateBudget(budgets: readonly Budget[], values: BudgetFormValues): Budget | undefined {
+  const category = values.category.trim().toLowerCase()
+  return budgets.find(
+    (budget) => budget.period === values.period && budget.category.toLowerCase() === category,
+  )
+}
+
+/** The message shown when a budget for that category and period exists. */
+export function getDuplicateBudgetMessage(category: string, period: BudgetPeriod): string {
+  return `You already have a ${getPeriodLabel(period).toLowerCase()} budget for ${category}.`
+}
+
+/** API field names (from a 422) mapped onto the form's fields. Others are left out. */
+const API_FIELD_TO_FORM_FIELD: Readonly<Record<string, keyof BudgetFormErrors>> = {
+  category: 'category',
+  limit_amount: 'limit',
+}
+
+export function toBudgetFormErrors(apiErrors: Record<string, string>): BudgetFormErrors {
+  const errors: BudgetFormErrors = {}
+  for (const [apiField, message] of Object.entries(apiErrors)) {
+    const field = API_FIELD_TO_FORM_FIELD[apiField]
+    if (field && !errors[field]) errors[field] = message
+  }
   return errors
 }
