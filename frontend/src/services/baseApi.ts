@@ -5,6 +5,7 @@ export const API_TAGS = {
   transaction: 'Transaction',
   budget: 'Budget',
   category: 'Category',
+  alert: 'Alert',
 } as const
 
 /**
