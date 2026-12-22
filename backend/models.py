@@ -3,7 +3,7 @@ from uuid import UUID
 
 from typing import Annotated, Generic, Literal, TypeVar
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
 
 T = TypeVar("T")
 
@@ -66,6 +66,24 @@ class Category(CategoryCreate):
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
+
+
+class AlertCreate(BaseModel):
+    """Fields the client sends when creating an alert (no id)."""
+
+    # Rounded to cents like the NUMERIC(12, 2) column, so 50.004 and 50 count as the same alert
+    threshold_amount: Annotated[
+        float, Field(ge=0.01, le=9_999_999_999.99), AfterValidator(lambda v: round(v, 2))
+    ]
+
+
+class Alert(AlertCreate):
+    """A stored alert, with a server-generated UUID."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    created_at: datetime.datetime
 
 
 # Generic API response model
