@@ -45,6 +45,8 @@ interface SelectProps<T extends string> {
    * Tab from the button moves into it.
    */
   footer?: ReactNode
+  /** Shown in the menu in place of the list while there are no options, such as "No categories yet". */
+  emptyState?: ReactNode
   className?: string
 }
 
@@ -68,6 +70,7 @@ export function Select<T extends string>({
   invalid = false,
   ref,
   footer,
+  emptyState,
   className,
 }: SelectProps<T>) {
   const listboxId = useId()
@@ -88,7 +91,8 @@ export function Select<T extends string>({
   const optionId = (index: number) => `${listboxId}-option-${index}`
 
   const open = (index = Math.max(selectedIndex, 0)) => {
-    setActiveIndex(index)
+    // No options means nothing to highlight (and no option id for aria-activedescendant).
+    setActiveIndex(options.length === 0 ? -1 : index)
     setIsOpen(true)
   }
 
@@ -298,6 +302,7 @@ export function Select<T extends string>({
             )
           })}
         </ul>
+        {options.length === 0 && emptyState}
         {isOpen && footer && (
           <div ref={footerRef}>
             <SelectMenuContext value={menuContext}>{footer}</SelectMenuContext>

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { AlertCircleIcon, CheckCircleIcon } from '../../../components/icons'
+import { AlertCircleIcon, CheckCircleIcon, TagIcon } from '../../../components/icons'
 import { Button } from '../../../components/ui/Button'
 import { Card } from '../../../components/ui/Card'
 import { Checkbox } from '../../../components/ui/Checkbox'
@@ -18,6 +18,8 @@ interface SetBudgetCardProps {
   categoryOptions: readonly SelectOption[]
   /** Adds a category from the menu's "New category" row and selects it. */
   onAddCategory: (name: string) => void
+  /** Why the saved categories couldn't be loaded, if they couldn't. */
+  categoriesError: string | null
   /** Shows placeholder fields while the page's data loads. */
   isLoading: boolean
 }
@@ -25,7 +27,7 @@ interface SetBudgetCardProps {
 const FIELD_LABEL_WIDTHS = ['w-[24%]', 'w-[37%]', 'w-[19%]', 'w-[27%]']
 
 /** The side panel for adding a budget. */
-export function SetBudgetCard({ form, categoryOptions, onAddCategory, isLoading }: SetBudgetCardProps) {
+export function SetBudgetCard({ form, categoryOptions, onAddCategory, categoriesError, isLoading }: SetBudgetCardProps) {
   return (
     <Card clip={false} className="p-5 tablet:p-6">
       <h2 className="font-display text-section font-semibold text-ink">Set a budget</h2>
@@ -33,7 +35,12 @@ export function SetBudgetCard({ form, categoryOptions, onAddCategory, isLoading 
       {isLoading ? (
         <SetBudgetSkeleton />
       ) : (
-        <SetBudgetForm form={form} categoryOptions={categoryOptions} onAddCategory={onAddCategory} />
+        <SetBudgetForm
+          form={form}
+          categoryOptions={categoryOptions}
+          onAddCategory={onAddCategory}
+          categoriesError={categoriesError}
+        />
       )}
     </Card>
   )
@@ -53,9 +60,36 @@ function SetBudgetSkeleton() {
   )
 }
 
+/** What the category menu shows when there are no categories: none saved yet, or the list failed to load. */
+function NoCategoriesMessage({ error }: { error: string | null }) {
+  return (
+    <div className="flex flex-col items-center px-4 pt-5 pb-4 text-center">
+      <span
+        className={
+          error
+            ? 'flex size-12 items-center justify-center rounded-control bg-danger-bg text-danger'
+            : 'flex size-12 items-center justify-center rounded-control bg-primary-tint text-primary'
+        }
+      >
+        {error ? (
+          <AlertCircleIcon className="size-6" strokeWidth={2} />
+        ) : (
+          <TagIcon className="size-6" strokeWidth={2} />
+        )}
+      </span>
+      <p className="mt-3 text-body font-semibold text-ink">
+        {error ? 'Couldn’t load categories' : 'No categories yet'}
+      </p>
+      <p className="mt-1 max-w-64 text-helper text-ink-muted">
+        {error ? `${error} You can still add one below.` : 'Create one below to set a budget for it.'}
+      </p>
+    </div>
+  )
+}
+
 type SetBudgetFormProps = Omit<SetBudgetCardProps, 'isLoading'>
 
-function SetBudgetForm({ form, categoryOptions, onAddCategory }: SetBudgetFormProps) {
+function SetBudgetForm({ form, categoryOptions, onAddCategory, categoriesError }: SetBudgetFormProps) {
   const { categoryRef, limitRef, values, setValue, errors, submitError, savedBudget, isSaving, handleSubmit } = form
   // Alert levels added from the menu's "Custom percentage" row, for this visit. A saved budget keeps its own.
   const [addedAlertPercents, setAddedAlertPercents] = useState<readonly number[]>([])
@@ -82,11 +116,13 @@ function SetBudgetForm({ form, categoryOptions, onAddCategory }: SetBudgetFormPr
             onValueChange={(category) => setValue('category', category)}
             describedBy={describedBy}
             invalid={Boolean(errors.category)}
+            emptyState={<NoCategoriesMessage error={categoriesError} />}
             footer={
               <SelectAddOption
                 label="New category"
                 inputLabel="New category name"
                 placeholder="e.g. Education"
+                startOpen={categoryOptions.length === 0}
                 onAdd={onAddCategory}
               />
             }
