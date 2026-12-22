@@ -101,6 +101,15 @@ export function ZoomOutIcon(props: IconProps) {
   )
 }
 
+export function BellIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15L6 16.5Z" />
+      <path d="M10 20.5a2.1 2.1 0 0 0 4 0" />
+    </Icon>
+  )
+}
+
 export function AlertCircleIcon(props: IconProps) {
   return (
     <Icon {...props}>
@@ -204,6 +213,15 @@ export function PaperclipIcon(props: IconProps) {
   return (
     <Icon {...props}>
       <path d="M20.5 11.5l-8.6 8.6a5.25 5.25 0 01-7.4-7.4l8.6-8.6a3.5 3.5 0 015 5l-8.6 8.6a1.75 1.75 0 01-2.5-2.5l7.9-7.9" />
+    </Icon>
+  )
+}
+
+export function TagIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3.5 12.1V5a1.5 1.5 0 0 1 1.5-1.5h7.1a1.5 1.5 0 0 1 1.06.44l7.4 7.4a1.5 1.5 0 0 1 0 2.12l-7.1 7.1a1.5 1.5 0 0 1-2.12 0l-7.4-7.4a1.5 1.5 0 0 1-.44-1.06Z" />
+      <circle cx="8.25" cy="8.25" r="1.25" />
     </Icon>
   )
 }

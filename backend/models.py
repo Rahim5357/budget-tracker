@@ -68,6 +68,22 @@ class Category(CategoryCreate):
     id: UUID
 
 
+class AlertCreate(BaseModel):
+    """Fields the client sends when creating an alert level (no id)."""
+
+    # A whole percentage of a budget's limit, like a budget's alert_percent
+    percent: Annotated[int, Field(ge=1, le=100)]
+
+
+class Alert(AlertCreate):
+    """A stored alert, with a server-generated UUID."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    created_at: datetime.datetime
+
+
 # Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
     """Standard shape for every API response."""

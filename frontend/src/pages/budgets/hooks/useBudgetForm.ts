@@ -58,11 +58,8 @@ export function useBudgetForm(budgets: readonly Budget[]) {
   /** "Create a budget": start at the category field. */
   const focusCategory = () => categoryRef.current?.focus()
 
-  /** A quick-start chip: fill in the category and go straight to the limit. */
-  const startWithCategory = (category: string) => {
-    setValue('category', category)
-    limitRef.current?.focus()
-  }
+  /** Move on to the limit, for example once a quick-start chip has picked the category. */
+  const focusLimit = () => limitRef.current?.focus()
 
   const showErrors = (nextErrors: BudgetFormErrors) => {
     setErrors(nextErrors)
@@ -113,7 +110,7 @@ export function useBudgetForm(budgets: readonly Budget[]) {
     dismissSaved: () => setSavedBudget(null),
     isSaving,
     focusCategory,
-    startWithCategory,
+    focusLimit,
     handleSubmit,
   }
 }

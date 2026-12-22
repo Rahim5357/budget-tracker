@@ -18,6 +18,8 @@ interface SelectAddOptionProps {
   isValid?: (name: string) => boolean
   /** Gets the trimmed name, once it passes `isValid`. The caller adds it (or picks a matching option) and selects it. */
   onAdd: (name: string) => void
+  /** Show the text box straight away, without the "+ New …" row. For a menu with nothing else in it. */
+  startOpen?: boolean
 }
 
 /**
@@ -32,10 +34,11 @@ export function SelectAddOption({
   inputMode,
   isValid = Boolean,
   onAdd,
+  startOpen = false,
 }: SelectAddOptionProps) {
   const { closeMenu } = useSelectMenu()
   const inputRef = useRef<HTMLInputElement>(null)
-  const [isAdding, setIsAdding] = useState(false)
+  const [isAdding, setIsAdding] = useState(startOpen)
   const [name, setName] = useState('')
   const trimmedName = name.trim()
   const canAdd = isValid(trimmedName)
