@@ -6,10 +6,12 @@ import { useToast } from '../../components/ui/toast'
 import { ROUTES } from '../../constants/routes'
 import { todayIsoDate } from '../../lib/date'
 import { formatMonthYear } from '../../lib/format'
+import { useCreateAlertMutation, useGetAlertsQuery } from '../../services/alertsApi'
 import { getApiErrorMessage } from '../../services/apiError'
 import { useGetBudgetsQuery } from '../../services/budgetsApi'
 import { useCreateCategoryMutation, useGetCategoriesQuery } from '../../services/categoriesApi'
 import { useGetTransactionsQuery } from '../../services/transactionsApi'
+import type { Alert } from '../../types/alert'
 import type { Budget } from '../../types/budget'
 import type { Category } from '../../types/category'
 import type { Transaction } from '../../types/transaction'
@@ -20,11 +22,13 @@ import { BudgetSummary } from './components/BudgetSummary'
 import { NoBudgetsCard } from './components/NoBudgetsCard'
 import { SetBudgetCard } from './components/SetBudgetCard'
 import { useBudgetForm } from './hooks/useBudgetForm'
+import { getAlertOptions } from './utils/budgetForm'
 import { getBudgetProgress, getBudgetTotals } from './utils/budgetProgress'
 
 const NO_BUDGETS: readonly Budget[] = []
 const NO_TRANSACTIONS: readonly Transaction[] = []
 const NO_CATEGORIES: readonly Category[] = []
+const NO_ALERTS: readonly Alert[] = []
 const CONFLICT_STATUS = 409
 
 function isConflict(error: unknown): boolean {
@@ -46,6 +50,10 @@ export default function BudgetsPage() {
   const categoriesQuery = useGetCategoriesQuery()
   const savedCategories = categoriesQuery.data ?? NO_CATEGORIES
   const [createCategory] = useCreateCategoryMutation()
+  // The "Alert me at" menu lists exactly the saved alert levels (GET /alerts), lowest first.
+  const alertsQuery = useGetAlertsQuery()
+  const savedAlerts = alertsQuery.data ?? NO_ALERTS
+  const [createAlert] = useCreateAlertMutation()
   const { showToast } = useToast()
 
   const progress = useMemo(
@@ -86,6 +94,31 @@ export default function BudgetsPage() {
       }
       showToast({ tone: 'error', title: `Couldn’t add “${name}”.`, message: getApiErrorMessage(error) })
       return false
+    }
+  }
+
+  const alertOptions = useMemo(() => getAlertOptions(savedAlerts), [savedAlerts])
+
+  /** Selects the alert level, saving it first (POST /alert) unless that level is already saved. */
+  const addAlert = async (percent: number) => {
+    const value = String(percent)
+    if (savedAlerts.some((alert) => alert.percent === percent)) {
+      form.setValue('alertPercent', value)
+      return
+    }
+    try {
+      await createAlert({ percent }).unwrap()
+      form.setValue('alertPercent', value)
+      showToast({ tone: 'success', title: 'Alert level added.', message: `We’ll warn you at ${percent}% of the limit.` })
+    } catch (error) {
+      // Saved meanwhile (another tab): it's on the server, so reload the list and pick it.
+      if (isConflict(error)) {
+        await alertsQuery.refetch()
+        form.setValue('alertPercent', value)
+        showToast({ tone: 'success', title: 'Alert level already exists.', message: `Selected ${percent}%.` })
+        return
+      }
+      showToast({ tone: 'error', title: `Couldn’t add ${percent}%.`, message: getApiErrorMessage(error) })
     }
   }
 
@@ -138,7 +171,10 @@ export default function BudgetsPage() {
           categoryOptions={categoryOptions}
           onAddCategory={(name) => void addCategory(name)}
           categoriesError={categoriesQuery.isError ? getApiErrorMessage(categoriesQuery.error) : null}
-          isLoading={isLoading || categoriesQuery.isLoading}
+          alertOptions={alertOptions}
+          onAddAlert={(percent) => void addAlert(percent)}
+          alertsError={alertsQuery.isError ? getApiErrorMessage(alertsQuery.error) : null}
+          isLoading={isLoading || categoriesQuery.isLoading || alertsQuery.isLoading}
         />
       </div>
     </PageContainer>

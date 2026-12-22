@@ -1,7 +1,8 @@
 import type { SelectOption } from '../../../components/ui/Select'
 import { parseAmount } from '../../../lib/money'
+import type { Alert } from '../../../types/alert'
 import type { Budget, NewBudget } from '../../../types/budget'
-import { BUDGET_ALERT_PERCENTS, BUDGET_PERIOD_OPTIONS, BUDGET_WARNING_PERCENT } from '../constants'
+import { BUDGET_PERIOD_OPTIONS, BUDGET_WARNING_PERCENT } from '../constants'
 import type { BudgetFormErrors, BudgetFormValues, BudgetPeriod } from '../types'
 
 /** Same ceiling as transaction amounts: NUMERIC(12, 2). */
@@ -12,7 +13,8 @@ export function createEmptyBudgetForm(): BudgetFormValues {
     category: '',
     limit: '',
     period: 'monthly',
-    alertPercent: String(BUDGET_WARNING_PERCENT),
+    // Empty shows "Choose an alert level"; saving without one uses BUDGET_WARNING_PERCENT
+    alertPercent: '',
     rollover: true,
   }
 }
@@ -29,11 +31,11 @@ export function parseAlertPercent(text: string): number | null {
   return percent >= 1 && percent <= 100 ? percent : null
 }
 
-/** "Alert me at" choices: the standard levels plus any the person added, lowest first. */
-export function getAlertOptions(addedPercents: readonly number[]): SelectOption[] {
-  return [...new Set([...BUDGET_ALERT_PERCENTS, ...addedPercents])]
-    .sort((a, b) => a - b)
-    .map((percent) => ({ value: String(percent), label: `${percent}% of limit` }))
+/** "Alert me at" choices: exactly the saved alert levels, lowest first. */
+export function getAlertOptions(alerts: readonly Alert[]): SelectOption[] {
+  return [...alerts]
+    .sort((a, b) => a.percent - b.percent)
+    .map(({ percent }) => ({ value: String(percent), label: `${percent}% of limit` }))
 }
 
 /** Checks the form. Returns an empty object when everything is fine. */
