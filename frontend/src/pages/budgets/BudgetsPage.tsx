@@ -2,14 +2,16 @@ import { useMemo, useState } from 'react'
 import { PageContainer } from '../../components/layout/PageContainer'
 import { PageHeader } from '../../components/layout/PageHeader'
 import type { SelectOption } from '../../components/ui/Select'
+import { useToast } from '../../components/ui/toast'
 import { ROUTES } from '../../constants/routes'
-import { getCategoryChoices } from '../../lib/categories'
 import { todayIsoDate } from '../../lib/date'
 import { formatMonthYear } from '../../lib/format'
 import { getApiErrorMessage } from '../../services/apiError'
 import { useGetBudgetsQuery } from '../../services/budgetsApi'
+import { useCreateCategoryMutation, useGetCategoriesQuery } from '../../services/categoriesApi'
 import { useGetTransactionsQuery } from '../../services/transactionsApi'
 import type { Budget } from '../../types/budget'
+import type { Category } from '../../types/category'
 import type { Transaction } from '../../types/transaction'
 import { AddCategoryCard, BudgetCard } from './components/BudgetCard'
 import { BudgetCardsSkeleton, BudgetSummarySkeleton } from './components/BudgetsLoading'
@@ -22,21 +24,16 @@ import { getBudgetProgress, getBudgetTotals } from './utils/budgetProgress'
 
 const NO_BUDGETS: readonly Budget[] = []
 const NO_TRANSACTIONS: readonly Transaction[] = []
+const NO_CATEGORIES: readonly Category[] = []
+const CONFLICT_STATUS = 409
 
-/** Each name once, keeping the first spelling met (so "food" doesn't sit beside "Food"). */
-function uniqueIgnoringCase(names: readonly string[]): string[] {
-  const seen = new Set<string>()
-  return names.filter((name) => {
-    const key = name.toLowerCase()
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
+function isConflict(error: unknown): boolean {
+  return typeof error === 'object' && error !== null && 'status' in error && error.status === CONFLICT_STATUS
 }
 
 export default function BudgetsPage() {
   const budgetsQuery = useGetBudgetsQuery()
-  // Transactions give what's been spent against each budget, and the category list.
+  // Transactions give what's been spent against each budget.
   // If they fail to load, budgets still show, with nothing spent.
   const transactionsQuery = useGetTransactionsQuery()
   const budgets = budgetsQuery.data ?? NO_BUDGETS
@@ -45,8 +42,11 @@ export default function BudgetsPage() {
 
   const [today] = useState(todayIsoDate)
   const form = useBudgetForm(budgets)
-  // Categories added from the form's menu. Once a budget uses one, it comes back with the budgets.
-  const [addedCategories, setAddedCategories] = useState<readonly string[]>([])
+  // The Category menu lists exactly the saved categories (GET /categories), oldest first.
+  const categoriesQuery = useGetCategoriesQuery()
+  const savedCategories = categoriesQuery.data ?? NO_CATEGORIES
+  const [createCategory] = useCreateCategoryMutation()
+  const { showToast } = useToast()
 
   const progress = useMemo(
     () => budgets.map((budget) => getBudgetProgress(budget, transactions, today)),
@@ -55,20 +55,43 @@ export default function BudgetsPage() {
   const totals = useMemo(() => getBudgetTotals(budgets, progress), [budgets, progress])
 
   const categoryOptions = useMemo<SelectOption[]>(
-    () =>
-      uniqueIgnoringCase([
-        ...getCategoryChoices('expense', transactions),
-        ...budgets.map((budget) => budget.category),
-        ...addedCategories,
-      ]).map((category) => ({ value: category, label: category })),
-    [transactions, budgets, addedCategories],
+    () => savedCategories.map((category) => ({ value: category.name, label: category.name })),
+    [savedCategories],
   )
 
-  /** Selects the named category, adding it first unless one with that name (any case) exists. */
-  const addCategory = (name: string) => {
+  /**
+   * Selects the named category, saving it first (POST /category) unless one with that name (any case)
+   * is already saved. Resolves to whether a category ended up selected.
+   */
+  const addCategory = async (name: string): Promise<boolean> => {
     const existing = categoryOptions.find((option) => option.value.toLowerCase() === name.toLowerCase())
-    if (!existing) setAddedCategories((previous) => [...previous, name])
-    form.setValue('category', existing?.value ?? name)
+    if (existing) {
+      form.setValue('category', existing.value)
+      return true
+    }
+    try {
+      const saved = await createCategory({ name }).unwrap()
+      form.setValue('category', saved.name)
+      showToast({ tone: 'success', title: 'Category added.', message: `“${saved.name}” is ready to budget.` })
+      return true
+    } catch (error) {
+      // Saved meanwhile (another tab): it's on the server, so reload the list and pick it.
+      if (isConflict(error)) {
+        const { data = [] } = await categoriesQuery.refetch()
+        const match = data.find((category) => category.name.toLowerCase() === name.toLowerCase())
+        const existingName = match?.name ?? name
+        form.setValue('category', existingName)
+        showToast({ tone: 'success', title: 'Category already exists.', message: `Selected “${existingName}”.` })
+        return true
+      }
+      showToast({ tone: 'error', title: `Couldn’t add “${name}”.`, message: getApiErrorMessage(error) })
+      return false
+    }
+  }
+
+  /** A quick-start chip: save the category if needed, then go straight to the limit. */
+  const pickCategory = async (name: string) => {
+    if (await addCategory(name)) form.focusLimit()
   }
 
   const renderBudgets = () => {
@@ -83,7 +106,7 @@ export default function BudgetsPage() {
       )
     }
     if (budgets.length === 0) {
-      return <NoBudgetsCard onCreateBudget={form.focusCategory} onPickCategory={form.startWithCategory} />
+      return <NoBudgetsCard onCreateBudget={form.focusCategory} onPickCategory={(name) => void pickCategory(name)} />
     }
     return (
       <section aria-label="Your budgets">
@@ -113,8 +136,9 @@ export default function BudgetsPage() {
         <SetBudgetCard
           form={form}
           categoryOptions={categoryOptions}
-          onAddCategory={addCategory}
-          isLoading={isLoading}
+          onAddCategory={(name) => void addCategory(name)}
+          categoriesError={categoriesQuery.isError ? getApiErrorMessage(categoriesQuery.error) : null}
+          isLoading={isLoading || categoriesQuery.isLoading}
         />
       </div>
     </PageContainer>
