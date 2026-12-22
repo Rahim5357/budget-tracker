@@ -18,8 +18,8 @@ export interface BudgetFormValues {
 
 export type BudgetFormErrors = Partial<Record<'category' | 'limit', string>>
 
-/** Where a budget stands: under its alert level, at or past it, or past the limit. */
-export type BudgetStatus = 'on-track' | 'near-limit' | 'over'
+/** Where a budget stands: under its alert level, at or past it, exactly at the limit, or past it. */
+export type BudgetStatus = 'on-track' | 'near-limit' | 'full' | 'over'
 
 /** A budget's spending in its current period. */
 export interface BudgetProgress {
