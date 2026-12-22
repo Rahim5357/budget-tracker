@@ -11,7 +11,7 @@ import { useGetBudgetsQuery } from '../../services/budgetsApi'
 import { useGetTransactionsQuery } from '../../services/transactionsApi'
 import type { Budget } from '../../types/budget'
 import type { Transaction } from '../../types/transaction'
-import { BudgetCard } from './components/BudgetCard'
+import { AddCategoryCard, BudgetCard } from './components/BudgetCard'
 import { BudgetCardsSkeleton, BudgetSummarySkeleton } from './components/BudgetsLoading'
 import { BudgetsErrorCard } from './components/BudgetsErrorCard'
 import { BudgetSummary } from './components/BudgetSummary'
@@ -93,6 +93,9 @@ export default function BudgetsPage() {
               <BudgetCard budget={budget} progress={progress[index]} />
             </li>
           ))}
+          <li>
+            <AddCategoryCard onClick={form.focusCategory} />
+          </li>
         </ul>
       </section>
     )

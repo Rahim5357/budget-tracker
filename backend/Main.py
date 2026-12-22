@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from database import engine, get_db
-from database_models import Base, TransactionDB, BudgetDB
+from database_models import Base, TransactionDB, BudgetDB, CategoryDB
 from models import ApiResponse, TransactionCreate, Transactions
 from models import BudgetCreate, Budget
+from models import CategoryCreate, Category
 
 
 @asynccontextmanager
@@ -133,4 +134,41 @@ def create_budget(budget_data: BudgetCreate, db: Session = Depends(get_db)):
         message="Budget created successfully",
         isError=False,
         data=Budget.model_validate(new_budget),
+    )
+
+
+# category
+@app.get("/categories", response_model=ApiResponse[list[Category]])
+def get_categories(db: Session = Depends(get_db)):
+    rows = db.scalars(select(CategoryDB).order_by(CategoryDB.created_at.asc())).all()
+    return ApiResponse(
+        status="success",
+        message="Categories fetched successfully",
+        isError=False,
+        data=[Category.model_validate(row) for row in rows],
+    )
+
+
+@app.post("/category", response_model=ApiResponse[Category], status_code=201)
+def create_category(category_data: CategoryCreate, db: Session = Depends(get_db)):
+    duplicate = db.scalar(
+        select(CategoryDB).where(
+            func.lower(CategoryDB.name) == category_data.name.lower(),
+        )
+    )
+    if duplicate:
+        raise HTTPException(
+            status_code=409,
+            detail=f"You already have a category named {duplicate.name}.",
+        )
+
+    new_category = CategoryDB(**category_data.model_dump())
+    db.add(new_category)
+    db.commit()
+    db.refresh(new_category)
+    return ApiResponse(
+        status="success",
+        message="Category created successfully",
+        isError=False,
+        data=Category.model_validate(new_category),
     )

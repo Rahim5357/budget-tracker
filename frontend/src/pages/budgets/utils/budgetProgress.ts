@@ -31,7 +31,11 @@ function sameCategory(a: string, b: string): boolean {
 }
 
 function getStatus(spent: number, limit: number, percent: number, alertPercent: number): BudgetStatus {
-  if (spent > limit) return 'over'
+  // Compare in paise so float sums like 17999.999999 still count as exactly the limit
+  const spentPaise = Math.round(spent * 100)
+  const limitPaise = Math.round(limit * 100)
+  if (spentPaise > limitPaise) return 'over'
+  if (spentPaise === limitPaise) return 'full'
   return percent >= alertPercent ? 'near-limit' : 'on-track'
 }
 

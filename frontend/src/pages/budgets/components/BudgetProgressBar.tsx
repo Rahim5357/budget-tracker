@@ -4,12 +4,14 @@ import type { BudgetStatus } from '../types'
 const FILL_CLASSES: Record<BudgetStatus, string> = {
   'on-track': 'bg-primary',
   'near-limit': 'bg-warning',
+  full: 'bg-warning',
   over: 'bg-danger',
 }
 
 const DARK_FILL_CLASSES: Record<BudgetStatus, string> = {
   'on-track': 'bg-primary-tint',
   'near-limit': 'bg-warning-bg',
+  full: 'bg-warning-bg',
   over: 'bg-danger-bg',
 }
 
