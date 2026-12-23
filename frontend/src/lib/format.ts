@@ -44,6 +44,18 @@ export function formatCurrency(amount: number): string {
     : paiseFormatter.format(amount)
 }
 
+const compactRupeeFormatter = new Intl.NumberFormat(LOCALE, {
+  style: 'currency',
+  currency: 'INR',
+  notation: 'compact',
+  maximumSignificantDigits: 2,
+})
+
+/** Amounts of a lakh or more shortened the Indian way ("₹3.2L", "₹1.3Cr"); smaller ones in full. */
+export function formatCompactCurrency(amount: number): string {
+  return Math.abs(amount) >= 100_000 ? compactRupeeFormatter.format(amount) : wholeRupeeFormatter.format(amount)
+}
+
 /** "+₹85,000" or "−₹486": always signed, using a true minus sign. */
 export function formatSignedCurrency(amount: number): string {
   const sign = amount < 0 ? '−' : '+'

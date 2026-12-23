@@ -5,6 +5,7 @@ import { ROUTES, type RouteKey } from '../constants/routes'
 const TransactionsPage = lazy(() => import('../pages/transactions/TransactionsPage'))
 const AddTransactionPage = lazy(() => import('../pages/transactions/AddTransactionPage'))
 const BudgetsPage = lazy(() => import('../pages/budgets/BudgetsPage'))
+const ReportsPage = lazy(() => import('../pages/reports/ReportsPage'))
 const ComingSoonPage = lazy(() => import('../pages/ComingSoonPage'))
 
 interface RouteOutletProps {
@@ -20,8 +21,9 @@ export function RouteOutlet({ routeKey }: RouteOutletProps) {
       return <AddTransactionPage />
     case 'budgets':
       return <BudgetsPage />
-    case 'dashboard':
     case 'reports':
+      return <ReportsPage />
+    case 'dashboard':
     case 'settings':
       return <ComingSoonPage title={ROUTES[routeKey].title} />
   }
