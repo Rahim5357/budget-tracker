@@ -83,6 +83,11 @@ class Alert(AlertCreate):
     id: UUID
     created_at: datetime.datetime
 
+class TotalIncomeResponse(BaseModel):
+    """Response model for total income report."""
+
+    total_income: float
+    average_income: float
 
 # Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
