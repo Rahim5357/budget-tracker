@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Card } from '../../../components/ui/Card'
 import { cn } from '../../../lib/cn'
 import { formatCurrency } from '../../../lib/format'
+import type { TotalIncome } from '../../../types/report'
 import type { Report } from '../types'
 import { getBiggestBucket } from '../utils/report'
 
@@ -32,18 +33,37 @@ function StatCard({ label, value, detail, tone }: StatCardProps) {
   )
 }
 
+interface ReportSummaryCardsProps {
+  report: Report
+  /** Income from GET /total-income. The page shows its loading screen until the first one arrives,
+   *  so here it is undefined only if the request failed. */
+  totalIncome?: TotalIncome
+}
+
 /** The four figures across the top: income, spending, savings and the biggest month (or week). */
-export function ReportSummaryCards({ report }: { report: Report }) {
+export function ReportSummaryCards({ report, totalIncome }: ReportSummaryCardsProps) {
   const count = report.buckets.length
   const unit = report.bucketUnit
   const perUnit = (amount: number) => `${formatCurrency(Math.round(amount / count))} a ${unit}`
   const biggest = getBiggestBucket(report)
   const hasIncome = report.income > 0
   const rate = report.savingsRate
+  // Total income comes only from the backend. The average is per month, so it fits month
+  // buckets; a one-month report shows the total split across its weeks instead.
+  const getIncomeDetail = () => {
+    if (!totalIncome) return "Couldn't load"
+    if (totalIncome.total <= 0) return 'None recorded'
+    if (unit === 'month') return `${formatCurrency(Math.round(totalIncome.averagePerMonth))} a month`
+    return perUnit(totalIncome.total)
+  }
 
   return (
     <section aria-label="Totals" className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-4">
-      <StatCard label="Total income" value={formatCurrency(report.income)} detail={hasIncome ? perUnit(report.income) : 'None recorded'} />
+      <StatCard
+        label="Total income"
+        value={totalIncome ? formatCurrency(totalIncome.total) : '0.00'}
+        detail={getIncomeDetail()}
+      />
       <StatCard label="Total spent" value={formatCurrency(report.expenses)} detail={`Avg ${perUnit(report.expenses)}`} />
       {hasIncome && rate !== null ? (
         <StatCard
