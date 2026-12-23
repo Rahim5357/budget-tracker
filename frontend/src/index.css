@@ -34,6 +34,16 @@
   --color-danger-bg: #fdf0ee;
   --color-danger-text: #8f1d12;
 
+  /* Charts: checked for colour-blind separation on white (dataviz validator) */
+  --color-chart-income: #4cc7ae;
+  --color-chart-expense: #00876f;
+  --color-chart-1: #0b8a7a;
+  --color-chart-2: #e0662a;
+  --color-chart-3: #2f6fd1;
+  --color-chart-4: #d29a00;
+  --color-chart-5: #8a5bd6;
+  --color-chart-other: #c9cbc6;
+
   /* Type scale */
   --text-page-title: 2rem;
   --text-page-title--line-height: 1.2;
