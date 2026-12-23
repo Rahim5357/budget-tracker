@@ -21,7 +21,7 @@ export function ReportsLoading() {
     <div role="status" className="flex flex-col gap-5">
       <span className="sr-only">Loading your report…</span>
 
-      <ReportSummaryCardsLoading announce={false} />
+      <ReportSummaryCardsLoading />
 
       <div aria-hidden="true" className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card className="p-5 tablet:p-6">

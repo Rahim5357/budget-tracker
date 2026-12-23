@@ -10,33 +10,38 @@ const STAT_WIDTHS = [
 ]
 const PULSE = 'animate-pulse motion-reduce:animate-none'
 
-interface ReportSummaryCardsLoadingProps {
+interface StatCardSkeletonProps {
+  /** Which of the four cards it stands in for (0–3); picks its placeholder widths. */
+  index: number
   /**
-   * Tell screen readers the totals are loading. Off inside the full-page loader,
-   * which already announces the whole report.
+   * What screen readers hear, such as "Loading total income…". Leave it out where
+   * a surrounding loader already announces the loading.
    */
-  announce?: boolean
+  announce?: string
 }
 
-/** Placeholder for the four summary cards, laid out like ReportSummaryCards. */
-export function ReportSummaryCardsLoading({ announce = true }: ReportSummaryCardsLoadingProps) {
-  const cards = (
-    <div aria-hidden="true" className={`grid gap-4 tablet:grid-cols-2 desktop:grid-cols-4 ${PULSE}`}>
-      {STAT_WIDTHS.map(([label, value, detail], index) => (
-        <Card key={index} className="flex flex-col gap-3 p-5">
-          <Skeleton className={`h-3 ${label}`} />
-          <Skeleton shape="control" className={`h-8 ${value}`} />
-          <Skeleton className={`h-3 ${detail}`} />
-        </Card>
-      ))}
-    </div>
-  )
-
-  if (!announce) return cards
+/** Placeholder for one summary card, laid out like StatCard. */
+export function StatCardSkeleton({ index, announce }: StatCardSkeletonProps) {
+  const [label, value, detail] = STAT_WIDTHS[index % STAT_WIDTHS.length]
   return (
-    <div role="status">
-      <span className="sr-only">Loading totals…</span>
-      {cards}
+    <Card role={announce ? 'status' : undefined} className="flex flex-col gap-3 p-5">
+      {announce && <span className="sr-only">{announce}</span>}
+      <div aria-hidden="true" className={`flex flex-col gap-3 ${PULSE}`}>
+        <Skeleton className={`h-3 ${label}`} />
+        <Skeleton shape="control" className={`h-8 ${value}`} />
+        <Skeleton className={`h-3 ${detail}`} />
+      </div>
+    </Card>
+  )
+}
+
+/** Placeholder for all four summary cards, used inside the full-page loader. */
+export function ReportSummaryCardsLoading() {
+  return (
+    <div aria-hidden="true" className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-4">
+      {STAT_WIDTHS.map((_, index) => (
+        <StatCardSkeleton key={index} index={index} />
+      ))}
     </div>
   )
 }

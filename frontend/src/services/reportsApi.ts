@@ -1,5 +1,5 @@
 import type { ApiResponse } from '../types/api'
-import type { TotalIncome, TotalIncomeDto } from '../types/report'
+import type { TotalIncome, TotalIncomeDto, TotalSpending, TotalSpendingDto } from '../types/report'
 import { API_TAGS, baseApi } from './baseApi'
 
 /** Report figures are worked out from transactions, so saving a transaction refetches them. */
@@ -16,7 +16,17 @@ export const reportsApi = baseApi.injectEndpoints({
       }),
       providesTags: [TRANSACTIONS_LIST_TAG],
     }),
+
+    /** GET /total-spending/{months}: spending from the 1st of `months - 1` months ago through today (months is 1, 3, 6 or 12). */
+    getTotalSpending: build.query<TotalSpending, number>({
+      query: (months) => `/total-spending/${months}`,
+      transformResponse: (response: ApiResponse<TotalSpendingDto>) => ({
+        total: Number(response.data?.total_spending ?? 0),
+        averagePerMonth: Number(response.data?.average_spending ?? 0),
+      }),
+      providesTags: [TRANSACTIONS_LIST_TAG],
+    }),
   }),
 })
 
-export const { useGetTotalIncomeQuery } = reportsApi
+export const { useGetTotalIncomeQuery, useGetTotalSpendingQuery } = reportsApi
