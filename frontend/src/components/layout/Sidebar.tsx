@@ -19,7 +19,7 @@ function getNavMatch(itemPath: string, activePath: string): NavMatch {
 
 export function Sidebar({ activePath }: SidebarProps) {
   return (
-    <aside className="border-b border-line bg-card px-4 pt-4 pb-2 tablet:sticky tablet:top-0 tablet:h-dvh tablet:w-55 tablet:shrink-0 tablet:overflow-y-auto tablet:border-r tablet:border-b-0 tablet:py-6">
+    <aside className="print:hidden border-b border-line bg-card px-4 pt-4 pb-2 tablet:sticky tablet:top-0 tablet:h-dvh tablet:w-55 tablet:shrink-0 tablet:overflow-y-auto tablet:border-r tablet:border-b-0 tablet:py-6">
       <div className="px-1">
         <AppLogo />
       </div>
