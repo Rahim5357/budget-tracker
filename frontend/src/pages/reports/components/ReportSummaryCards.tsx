@@ -59,6 +59,24 @@ function spentDetail(amount: number, category: string | null): string {
   return `${formatCurrency(amount)} spent${category ? ` · mostly ${category}` : ''}`
 }
 
+/**
+ * Total saved: backend income minus backend spending for the period, and the share of
+ * income that was saved. Needs both totals, and some income for the rate.
+ */
+function SavedCard({ totalIncome, totalSpending }: { totalIncome?: TotalIncome; totalSpending?: TotalSpending }) {
+  if (!totalIncome || !totalSpending) return <StatCard label="Total saved" value="—" detail="Couldn't load" />
+  if (totalIncome.total <= 0) return <StatCard label="Total saved" value="—" detail="Needs income to work out" />
+
+  // Round to paise so float error (e.g. 0.1 + 0.2) never shows up as a stray paisa.
+  const saved = Math.round((totalIncome.total - totalSpending.total) * 100) / 100
+  const rate = (saved / totalIncome.total) * 100
+  return saved >= 0 ? (
+    <StatCard label="Total saved" value={formatCurrency(saved)} detail={`${Math.round(rate)}% savings rate`} tone="good" />
+  ) : (
+    <StatCard label="Overspent" value={formatCurrency(Math.abs(saved))} detail="More spent than earned" tone="bad" />
+  )
+}
+
 /** The four figures across the top: income, spending, savings and the biggest month (or week). */
 export function ReportSummaryCards({
   report,
@@ -73,8 +91,6 @@ export function ReportSummaryCards({
   const unit = report.bucketUnit
   const perUnit = (amount: number) => `${formatCurrency(Math.round(amount / count))} a ${unit}`
   const biggestWeek = unit === 'week' ? getBiggestBucket(report) : null
-  const hasIncome = report.income > 0
-  const rate = report.savingsRate
   // Total income and total spent come only from the backend. Its average is per month, so it
   // fits month buckets; a one-month report shows the total split across its weeks instead.
   const getAverageDetail = (figure: TotalIncome | TotalSpending | undefined, none: string, prefix = '') => {
@@ -104,15 +120,10 @@ export function ReportSummaryCards({
           detail={getAverageDetail(totalSpending, 'Nothing spent yet', 'Avg ')}
         />
       )}
-      {hasIncome && rate !== null ? (
-        <StatCard
-          label={report.saved >= 0 ? 'Total saved' : 'Overspent'}
-          value={formatCurrency(Math.abs(report.saved))}
-          detail={report.saved >= 0 ? `${Math.round(rate)}% savings rate` : 'More spent than earned'}
-          tone={report.saved >= 0 ? 'good' : 'bad'}
-        />
+      {isIncomeLoading || isSpendingLoading ? (
+        <StatCardSkeleton index={2} announce="Loading total saved…" />
       ) : (
-        <StatCard label="Total saved" value="—" detail="Needs income to work out" />
+        <SavedCard totalIncome={totalIncome} totalSpending={totalSpending} />
       )}
       {unit === 'week' ? (
         // One-month report: the biggest week, worked out in the browser.
