@@ -9,6 +9,7 @@ import { ROUTES } from '../../constants/routes'
 import { downloadTextFile, toCsv } from '../../lib/csv'
 import { todayIsoDate } from '../../lib/date'
 import { getApiErrorMessage } from '../../services/apiError'
+import { useGetBiggestSpendingQuery, useGetTotalIncomeQuery, useGetTotalSpendingQuery } from '../../services/reportsApi'
 import { useGetTransactionsQuery } from '../../services/transactionsApi'
 import type { Transaction } from '../../types/transaction'
 import { IncomeExpenseChart } from './components/IncomeExpenseChart'
@@ -17,7 +18,7 @@ import { EmptyPeriodCard, NoIncomeCard, NoReportCard, ReportErrorCard } from './
 import { ReportSummaryCards } from './components/ReportSummaryCards'
 import { ReportTable } from './components/ReportTable'
 import { SpendingDonut } from './components/SpendingDonut'
-import { DEFAULT_REPORT_PERIOD, REPORT_PERIOD_OPTIONS } from './constants'
+import { DEFAULT_REPORT_PERIOD, REPORT_PERIOD_MONTHS, REPORT_PERIOD_OPTIONS } from './constants'
 import type { ReportPeriod } from './types'
 import { buildReport, formatReportRange, getEmptyPeriodHelp, toReportCsvRows } from './utils/report'
 
@@ -38,6 +39,24 @@ export default function ReportsPage() {
   const [today] = useState(todayIsoDate)
   const [period, setPeriod] = useState<ReportPeriod>(DEFAULT_REPORT_PERIOD)
   const periodLabelId = useId()
+  // The Total income, Total spent and Biggest month cards show only the backend's figures.
+  const totalIncomeQuery = useGetTotalIncomeQuery(REPORT_PERIOD_MONTHS[period])
+  const totalSpendingQuery = useGetTotalSpendingQuery(REPORT_PERIOD_MONTHS[period])
+  // A one-month report shows its biggest week instead: the backend could only answer "this month".
+  const isMonthlyReport = period !== 'month'
+  const biggestSpendingQuery = useGetBiggestSpendingQuery(REPORT_PERIOD_MONTHS[period], { skip: !isMonthlyReport })
+  // The loading screen covers the first load of every request. If only a total fails,
+  // the rest of the report still shows and its card says so.
+  const isLoading =
+    transactionsQuery.isLoading ||
+    totalIncomeQuery.isLoading ||
+    totalSpendingQuery.isLoading ||
+    biggestSpendingQuery.isLoading
+  // After a period change, currentData is empty until that period's figure arrives:
+  // each card shows its own skeleton meanwhile instead of the previous period's number.
+  const isIncomeLoading = totalIncomeQuery.isFetching && !totalIncomeQuery.currentData
+  const isSpendingLoading = totalSpendingQuery.isFetching && !totalSpendingQuery.currentData
+  const isBiggestLoading = biggestSpendingQuery.isFetching && !biggestSpendingQuery.currentData
 
   const report = useMemo(() => buildReport(transactions, period, today), [transactions, period, today])
   const hasTransactions = transactions.length > 0
@@ -49,7 +68,7 @@ export default function ReportsPage() {
 
   const renderActions = () => {
     if (transactionsQuery.isError) return null
-    if (transactionsQuery.isLoading) {
+    if (isLoading) {
       return (
         <div aria-hidden="true" className="flex gap-3 animate-pulse motion-reduce:animate-none">
           <Skeleton shape="control" className="h-12 w-80 max-w-[60vw]" />
@@ -72,7 +91,7 @@ export default function ReportsPage() {
   }
 
   const renderBody = () => {
-    if (transactionsQuery.isLoading) return <ReportsLoading />
+    if (isLoading) return <ReportsLoading />
     if (transactionsQuery.isError) {
       return (
         <ReportErrorCard
@@ -90,8 +109,17 @@ export default function ReportsPage() {
     }
     return (
       <div className="flex flex-col gap-5">
-        <ReportSummaryCards report={report} />
-        {report.income <= 0 && <NoIncomeCard />}
+        <ReportSummaryCards
+          report={report}
+          totalIncome={totalIncomeQuery.currentData}
+          totalSpending={totalSpendingQuery.currentData}
+          isIncomeLoading={isIncomeLoading}
+          isSpendingLoading={isSpendingLoading}
+          biggestSpending={biggestSpendingQuery.currentData}
+          isBiggestLoading={isBiggestLoading}
+        />
+        {/* Same source as the Total saved card, so the two always agree. */}
+        {totalIncomeQuery.currentData && totalIncomeQuery.currentData.total <= 0 && <NoIncomeCard />}
         <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] desktop:items-start">
           <IncomeExpenseChart buckets={report.buckets} />
           <SpendingDonut categories={report.categories} total={report.expenses} />
@@ -101,7 +129,7 @@ export default function ReportsPage() {
     )
   }
 
-  const showIntro = !transactionsQuery.isLoading && !transactionsQuery.isError && !hasTransactions
+  const showIntro = !isLoading && !transactionsQuery.isError && !hasTransactions
 
   return (
     <PageContainer width="wide">
@@ -110,7 +138,7 @@ export default function ReportsPage() {
         subtitle={showIntro ? INTRO : formatReportRange(period, today)}
         actions={renderActions()}
       />
-      <div aria-busy={transactionsQuery.isLoading}>{renderBody()}</div>
+      <div aria-busy={isLoading}>{renderBody()}</div>
     </PageContainer>
   )
 }

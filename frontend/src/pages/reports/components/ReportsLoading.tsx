@@ -1,13 +1,8 @@
 import { Card } from '../../../components/ui/Card'
 import { Skeleton } from '../../../components/ui/Skeleton'
 import { SKELETON_TABLE_ROWS } from '../constants'
+import { ReportSummaryCardsLoading } from './ReportSummaryCardsLoading'
 
-const STAT_WIDTHS = [
-  ['w-[38%]', 'w-[60%]', 'w-[43%]'],
-  ['w-[34%]', 'w-[56%]', 'w-[47%]'],
-  ['w-[36%]', 'w-[53%]', 'w-[34%]'],
-  ['w-[41%]', 'w-[50%]', 'w-[55%]'],
-]
 /** Income and expense heights for the placeholder bars, as shares of the chart. */
 const BAR_HEIGHTS = [
   [100, 56],
@@ -26,15 +21,7 @@ export function ReportsLoading() {
     <div role="status" className="flex flex-col gap-5">
       <span className="sr-only">Loading your report…</span>
 
-      <div aria-hidden="true" className={`grid gap-4 tablet:grid-cols-2 desktop:grid-cols-4 ${PULSE}`}>
-        {STAT_WIDTHS.map(([label, value, detail], index) => (
-          <Card key={index} className="flex flex-col gap-3 p-5">
-            <Skeleton className={`h-3 ${label}`} />
-            <Skeleton shape="control" className={`h-8 ${value}`} />
-            <Skeleton className={`h-3 ${detail}`} />
-          </Card>
-        ))}
-      </div>
+      <ReportSummaryCardsLoading />
 
       <div aria-hidden="true" className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
         <Card className="p-5 tablet:p-6">
