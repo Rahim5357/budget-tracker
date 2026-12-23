@@ -118,7 +118,8 @@ export default function ReportsPage() {
           biggestSpending={biggestSpendingQuery.currentData}
           isBiggestLoading={isBiggestLoading}
         />
-        {report.income <= 0 && <NoIncomeCard />}
+        {/* Same source as the Total saved card, so the two always agree. */}
+        {totalIncomeQuery.currentData && totalIncomeQuery.currentData.total <= 0 && <NoIncomeCard />}
         <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] desktop:items-start">
           <IncomeExpenseChart buckets={report.buckets} />
           <SpendingDonut categories={report.categories} total={report.expenses} />
