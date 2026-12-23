@@ -102,6 +102,15 @@ class BiggestSpendingResponse(BaseModel):
     month: str  # e.g. "December"
     category: str
 
+class MonthlySpendingResponse(BaseModel):
+    """Response model for monthly spending report."""
+
+    month: str # e.g. "December"
+    income: float 
+    expenses: float
+    saved: float # income - expenses
+    savings_rate: float # saved / income, as a decimal (0.25 = 25%)
+
 # Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
     """Standard shape for every API response."""

@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from database_models import TransactionDB
-from models import ApiResponse, TotalIncomeResponse, TotalSpendingResponse, BiggestSpendingResponse
+from models import ApiResponse, MonthlySpendingResponse, TotalIncomeResponse, TotalSpendingResponse, BiggestSpendingResponse
 
 
 router = APIRouter(tags=["Reports"])
@@ -201,4 +201,69 @@ def get_biggest_spending(selected_month: int, db: Session = Depends(get_db)):
             month=result.month.strftime("%B"),
             category=category_result.category if category_result else "N/A"
         ),
+    )
+
+
+@router.get("/monthly-spending/{selected_month}", response_model=ApiResponse[list[MonthlySpendingResponse]])
+def get_monthly_spending(selected_month: int, db: Session = Depends(get_db)):
+    """Income, expenses, saved, and savings rate for each month in the period."""
+
+    if selected_month not in ALLOWED_MONTHS:
+        raise HTTPException(
+            status_code=400,
+            detail="selected_month must be 1, 3, 6, or 12."
+        )
+
+    today = date.today()
+    start_date = period_start(selected_month, today)
+
+    # Query: Group by month and type (income/expense), sum amounts
+    monthly_data = db.execute(
+        select(
+            func.date_trunc("month", TransactionDB.date).label("month"),
+            func.lower(TransactionDB.type).label("type"),
+            func.coalesce(func.sum(TransactionDB.amount), 0).label("total")
+        ).where(
+            TransactionDB.date >= start_date,
+            TransactionDB.date <= today,
+        ).group_by(
+            func.date_trunc("month", TransactionDB.date),
+            func.lower(TransactionDB.type)
+        ).order_by(
+            func.date_trunc("month", TransactionDB.date)
+        )
+    ).all()
+
+    # Organize data into a dictionary keyed by month
+    monthly_dict = {}
+    for row in monthly_data:
+        month_str = row.month.strftime("%B")
+        if month_str not in monthly_dict:
+            monthly_dict[month_str] = {"income": 0.0, "expenses": 0.0}
+        if row.type == "income":
+            monthly_dict[month_str]["income"] = float(row.total)
+        elif row.type == "expense":
+            monthly_dict[month_str]["expenses"] = float(row.total)
+
+    # Build the response list
+    response_list = []
+    for month in sorted(monthly_dict.keys(), key=lambda m: date.strptime(m, "%B").month):
+        income = monthly_dict[month]["income"]
+        expenses = monthly_dict[month]["expenses"]
+        saved = income - expenses
+        savings_rate = (saved / income) if income > 0 else 0.0
+
+        response_list.append(MonthlySpendingResponse(
+            month=month,
+            income=income,
+            expenses=expenses,
+            saved=saved,
+            savings_rate=savings_rate
+        ))
+
+    return ApiResponse(
+        status="success",
+        message="Monthly spending details fetched successfully.",
+        isError=False,
+        data=response_list
     )
