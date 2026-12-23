@@ -9,14 +9,13 @@ import { ROUTES } from '../../constants/routes'
 import { downloadTextFile, toCsv } from '../../lib/csv'
 import { todayIsoDate } from '../../lib/date'
 import { getApiErrorMessage } from '../../services/apiError'
-import { useGetTotalIncomeQuery } from '../../services/reportsApi'
+import { useGetTotalIncomeQuery, useGetTotalSpendingQuery } from '../../services/reportsApi'
 import { useGetTransactionsQuery } from '../../services/transactionsApi'
 import type { Transaction } from '../../types/transaction'
 import { IncomeExpenseChart } from './components/IncomeExpenseChart'
 import { ReportsLoading } from './components/ReportsLoading'
 import { EmptyPeriodCard, NoIncomeCard, NoReportCard, ReportErrorCard } from './components/ReportStates'
 import { ReportSummaryCards } from './components/ReportSummaryCards'
-import { ReportSummaryCardsLoading } from './components/ReportSummaryCardsLoading'
 import { ReportTable } from './components/ReportTable'
 import { SpendingDonut } from './components/SpendingDonut'
 import { DEFAULT_REPORT_PERIOD, REPORT_PERIOD_MONTHS, REPORT_PERIOD_OPTIONS } from './constants'
@@ -40,14 +39,16 @@ export default function ReportsPage() {
   const [today] = useState(todayIsoDate)
   const [period, setPeriod] = useState<ReportPeriod>(DEFAULT_REPORT_PERIOD)
   const periodLabelId = useId()
-  // The Total income card shows only the backend's figure.
+  // The Total income and Total spent cards show only the backend's figures.
   const totalIncomeQuery = useGetTotalIncomeQuery(REPORT_PERIOD_MONTHS[period])
-  // The loading screen covers the first load of both requests. If only total income fails,
-  // the rest of the report still shows and the card says so.
-  const isLoading = transactionsQuery.isLoading || totalIncomeQuery.isLoading
-  // After a period change, currentData is empty until that period's figures arrive:
-  // the cards show their own loader meanwhile instead of the previous period's numbers.
-  const isTotalsLoading = totalIncomeQuery.isFetching && !totalIncomeQuery.currentData
+  const totalSpendingQuery = useGetTotalSpendingQuery(REPORT_PERIOD_MONTHS[period])
+  // The loading screen covers the first load of every request. If only a total fails,
+  // the rest of the report still shows and its card says so.
+  const isLoading = transactionsQuery.isLoading || totalIncomeQuery.isLoading || totalSpendingQuery.isLoading
+  // After a period change, currentData is empty until that period's figure arrives:
+  // each card shows its own skeleton meanwhile instead of the previous period's number.
+  const isIncomeLoading = totalIncomeQuery.isFetching && !totalIncomeQuery.currentData
+  const isSpendingLoading = totalSpendingQuery.isFetching && !totalSpendingQuery.currentData
 
   const report = useMemo(() => buildReport(transactions, period, today), [transactions, period, today])
   const hasTransactions = transactions.length > 0
@@ -100,11 +101,13 @@ export default function ReportsPage() {
     }
     return (
       <div className="flex flex-col gap-5">
-        {isTotalsLoading ? (
-          <ReportSummaryCardsLoading />
-        ) : (
-          <ReportSummaryCards report={report} totalIncome={totalIncomeQuery.currentData} />
-        )}
+        <ReportSummaryCards
+          report={report}
+          totalIncome={totalIncomeQuery.currentData}
+          totalSpending={totalSpendingQuery.currentData}
+          isIncomeLoading={isIncomeLoading}
+          isSpendingLoading={isSpendingLoading}
+        />
         {report.income <= 0 && <NoIncomeCard />}
         <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] desktop:items-start">
           <IncomeExpenseChart buckets={report.buckets} />

@@ -2,9 +2,10 @@ import type { ReactNode } from 'react'
 import { Card } from '../../../components/ui/Card'
 import { cn } from '../../../lib/cn'
 import { formatCurrency } from '../../../lib/format'
-import type { TotalIncome } from '../../../types/report'
+import type { TotalIncome, TotalSpending } from '../../../types/report'
 import type { Report } from '../types'
 import { getBiggestBucket } from '../utils/report'
+import { StatCardSkeleton } from './ReportSummaryCardsLoading'
 
 interface StatCardProps {
   label: string
@@ -38,33 +39,57 @@ interface ReportSummaryCardsProps {
   /** Income from GET /total-income. The page shows its loading screen until the first one arrives,
    *  so here it is undefined only if the request failed. */
   totalIncome?: TotalIncome
+  /** Spending from GET /total-spending; undefined only if the request failed, like totalIncome. */
+  totalSpending?: TotalSpending
+  /** True while total income for a newly chosen period loads: that card shows its skeleton. */
+  isIncomeLoading?: boolean
+  /** True while total spending for a newly chosen period loads: that card shows its skeleton. */
+  isSpendingLoading?: boolean
 }
 
 /** The four figures across the top: income, spending, savings and the biggest month (or week). */
-export function ReportSummaryCards({ report, totalIncome }: ReportSummaryCardsProps) {
+export function ReportSummaryCards({
+  report,
+  totalIncome,
+  totalSpending,
+  isIncomeLoading = false,
+  isSpendingLoading = false,
+}: ReportSummaryCardsProps) {
   const count = report.buckets.length
   const unit = report.bucketUnit
   const perUnit = (amount: number) => `${formatCurrency(Math.round(amount / count))} a ${unit}`
   const biggest = getBiggestBucket(report)
   const hasIncome = report.income > 0
   const rate = report.savingsRate
-  // Total income comes only from the backend. The average is per month, so it fits month
-  // buckets; a one-month report shows the total split across its weeks instead.
-  const getIncomeDetail = () => {
-    if (!totalIncome) return "Couldn't load"
-    if (totalIncome.total <= 0) return 'None recorded'
-    if (unit === 'month') return `${formatCurrency(Math.round(totalIncome.averagePerMonth))} a month`
-    return perUnit(totalIncome.total)
+  // Total income and total spent come only from the backend. Its average is per month, so it
+  // fits month buckets; a one-month report shows the total split across its weeks instead.
+  const getAverageDetail = (figure: TotalIncome | TotalSpending | undefined, none: string, prefix = '') => {
+    if (!figure) return "Couldn't load"
+    if (figure.total <= 0) return none
+    if (unit === 'month') return `${prefix}${formatCurrency(Math.round(figure.averagePerMonth))} a month`
+    return `${prefix}${perUnit(figure.total)}`
   }
 
   return (
     <section aria-label="Totals" className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-4">
-      <StatCard
-        label="Total income"
-        value={totalIncome ? formatCurrency(totalIncome.total) : '0.00'}
-        detail={getIncomeDetail()}
-      />
-      <StatCard label="Total spent" value={formatCurrency(report.expenses)} detail={`Avg ${perUnit(report.expenses)}`} />
+      {isIncomeLoading ? (
+        <StatCardSkeleton index={0} announce="Loading total income…" />
+      ) : (
+        <StatCard
+          label="Total income"
+          value={totalIncome ? formatCurrency(totalIncome.total) : '0.00'}
+          detail={getAverageDetail(totalIncome, 'None recorded')}
+        />
+      )}
+      {isSpendingLoading ? (
+        <StatCardSkeleton index={1} announce="Loading total spent…" />
+      ) : (
+        <StatCard
+          label="Total spent"
+          value={totalSpending ? formatCurrency(totalSpending.total) : '0.00'}
+          detail={getAverageDetail(totalSpending, 'Nothing spent yet', 'Avg ')}
+        />
+      )}
       {hasIncome && rate !== null ? (
         <StatCard
           label={report.saved >= 0 ? 'Total saved' : 'Overspent'}
