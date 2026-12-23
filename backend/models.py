@@ -102,6 +102,17 @@ class BiggestSpendingResponse(BaseModel):
     month: str  # e.g. "December"
     category: str
 
+class MonthlySpendingResponse(BaseModel):
+    """One row of the monthly spending report: a calendar month, or a week
+    (1-7, 8-14, 15-21, 22-end) for a one-month report."""
+
+    start_date: datetime.date  # first day of the month or week
+    end_date: datetime.date  # last day of the month or week
+    income: float
+    expenses: float
+    saved: float  # income - expenses
+    savings_rate: float | None  # saved / income, as a decimal (0.25 = 25%); None without income
+
 # Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
     """Standard shape for every API response."""

@@ -9,18 +9,26 @@ import { ROUTES } from '../../constants/routes'
 import { downloadTextFile, toCsv } from '../../lib/csv'
 import { todayIsoDate } from '../../lib/date'
 import { getApiErrorMessage } from '../../services/apiError'
-import { useGetBiggestSpendingQuery, useGetTotalIncomeQuery, useGetTotalSpendingQuery } from '../../services/reportsApi'
+import {
+  useGetBiggestSpendingQuery,
+  useGetMonthlySpendingQuery,
+  useGetTotalIncomeQuery,
+  useGetTotalSpendingQuery,
+} from '../../services/reportsApi'
 import { useGetTransactionsQuery } from '../../services/transactionsApi'
 import type { Transaction } from '../../types/transaction'
 import { IncomeExpenseChart } from './components/IncomeExpenseChart'
+import { IncomeExpenseChartLoading } from './components/IncomeExpenseChartLoading'
 import { ReportsLoading } from './components/ReportsLoading'
 import { EmptyPeriodCard, NoIncomeCard, NoReportCard, ReportErrorCard } from './components/ReportStates'
 import { ReportSummaryCards } from './components/ReportSummaryCards'
 import { ReportTable } from './components/ReportTable'
+import { ReportTableLoading } from './components/ReportTableLoading'
+import { SectionErrorCard } from './components/SectionErrorCard'
 import { SpendingDonut } from './components/SpendingDonut'
 import { DEFAULT_REPORT_PERIOD, REPORT_PERIOD_MONTHS, REPORT_PERIOD_OPTIONS } from './constants'
 import type { ReportPeriod } from './types'
-import { buildReport, formatReportRange, getEmptyPeriodHelp, toReportCsvRows } from './utils/report'
+import { buildReport, formatReportRange, getEmptyPeriodHelp, toReportCsvRows, withMonthlySpending } from './utils/report'
 
 const NO_TRANSACTIONS: readonly Transaction[] = []
 const INTRO = 'Your totals, trends and categories over time'
@@ -45,25 +53,58 @@ export default function ReportsPage() {
   // A one-month report shows its biggest week instead: the backend could only answer "this month".
   const isMonthlyReport = period !== 'month'
   const biggestSpendingQuery = useGetBiggestSpendingQuery(REPORT_PERIOD_MONTHS[period], { skip: !isMonthlyReport })
+  // "Income vs expenses" and the month-by-month table share one request.
+  const monthlySpendingQuery = useGetMonthlySpendingQuery(REPORT_PERIOD_MONTHS[period])
   // The loading screen covers the first load of every request. If only a total fails,
   // the rest of the report still shows and its card says so.
   const isLoading =
     transactionsQuery.isLoading ||
     totalIncomeQuery.isLoading ||
     totalSpendingQuery.isLoading ||
-    biggestSpendingQuery.isLoading
+    biggestSpendingQuery.isLoading ||
+    monthlySpendingQuery.isLoading
   // After a period change, currentData is empty until that period's figure arrives:
   // each card shows its own skeleton meanwhile instead of the previous period's number.
   const isIncomeLoading = totalIncomeQuery.isFetching && !totalIncomeQuery.currentData
   const isSpendingLoading = totalSpendingQuery.isFetching && !totalSpendingQuery.currentData
   const isBiggestLoading = biggestSpendingQuery.isFetching && !biggestSpendingQuery.currentData
+  // The chart and the table show their own skeletons the same way.
+  const isMonthlyLoading = monthlySpendingQuery.isFetching && !monthlySpendingQuery.currentData
 
   const report = useMemo(() => buildReport(transactions, period, today), [transactions, period, today])
   const hasTransactions = transactions.length > 0
   const hasReport = report.transactionCount > 0
+  // The report with its chart and table rows from GET /monthly-spending; null until they arrive.
+  const monthlyRows = monthlySpendingQuery.currentData
+  const monthlyReport = useMemo(
+    () => (monthlyRows ? withMonthlySpending(report, monthlyRows, today) : null),
+    [report, monthlyRows, today],
+  )
+  const tableTitle = report.bucketUnit === 'week' ? 'Week by week' : 'Month by month'
+  const retryMonthly = () => void monthlySpendingQuery.refetch()
 
   const downloadCsv = () => {
-    downloadTextFile(`report-${report.from.slice(0, 7)}-to-${report.to.slice(0, 7)}.csv`, toCsv(toReportCsvRows(report)))
+    if (!monthlyReport) return
+    downloadTextFile(
+      `report-${monthlyReport.from.slice(0, 7)}-to-${monthlyReport.to.slice(0, 7)}.csv`,
+      toCsv(toReportCsvRows(monthlyReport)),
+    )
+  }
+
+  const renderChart = () => {
+    if (isMonthlyLoading) return <IncomeExpenseChartLoading />
+    if (!monthlyReport) {
+      return <SectionErrorCard title="Income vs expenses" onRetry={retryMonthly} isRetrying={monthlySpendingQuery.isFetching} />
+    }
+    return <IncomeExpenseChart buckets={monthlyReport.buckets} />
+  }
+
+  const renderTable = () => {
+    if (isMonthlyLoading) return <ReportTableLoading title={tableTitle} />
+    if (!monthlyReport) {
+      return <SectionErrorCard title={tableTitle} onRetry={retryMonthly} isRetrying={monthlySpendingQuery.isFetching} />
+    }
+    return <ReportTable report={monthlyReport} onDownloadCsv={downloadCsv} />
   }
 
   const renderActions = () => {
@@ -121,10 +162,10 @@ export default function ReportsPage() {
         {/* Same source as the Total saved card, so the two always agree. */}
         {totalIncomeQuery.currentData && totalIncomeQuery.currentData.total <= 0 && <NoIncomeCard />}
         <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] desktop:items-start">
-          <IncomeExpenseChart buckets={report.buckets} />
+          {renderChart()}
           <SpendingDonut categories={report.categories} total={report.expenses} />
         </div>
-        <ReportTable report={report} onDownloadCsv={downloadCsv} />
+        {renderTable()}
       </div>
     )
   }

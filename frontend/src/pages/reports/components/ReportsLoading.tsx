@@ -1,17 +1,9 @@
 import { Card } from '../../../components/ui/Card'
 import { Skeleton } from '../../../components/ui/Skeleton'
-import { SKELETON_TABLE_ROWS } from '../constants'
+import { IncomeExpenseChartLoading } from './IncomeExpenseChartLoading'
+import { ReportTableLoading } from './ReportTableLoading'
 import { ReportSummaryCardsLoading } from './ReportSummaryCardsLoading'
 
-/** Income and expense heights for the placeholder bars, as shares of the chart. */
-const BAR_HEIGHTS = [
-  [100, 56],
-  [100, 64],
-  [100, 60],
-  [100, 73],
-  [100, 68],
-  [100, 55],
-]
 const LEGEND_WIDTHS = ['w-[85%]', 'w-full', 'w-[75%]', 'w-[90%]', 'w-[70%]', 'w-[80%]']
 const PULSE = 'animate-pulse motion-reduce:animate-none'
 
@@ -24,17 +16,7 @@ export function ReportsLoading() {
       <ReportSummaryCardsLoading />
 
       <div aria-hidden="true" className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <Card className="p-5 tablet:p-6">
-          <h2 className="font-display text-section font-semibold text-ink">Income vs expenses</h2>
-          <div className={`mt-8 flex h-60 items-end border-b border-line ${PULSE}`}>
-            {BAR_HEIGHTS.map(([income, expenses], index) => (
-              <div key={index} className="flex h-full flex-1 items-end justify-center gap-1.5 px-1">
-                <div className="w-full max-w-8 rounded-t-[4px] bg-track" style={{ height: `${income}%` }} />
-                <div className="w-full max-w-8 rounded-t-[4px] bg-track" style={{ height: `${expenses}%` }} />
-              </div>
-            ))}
-          </div>
-        </Card>
+        <IncomeExpenseChartLoading announce={false} />
         <Card className="p-5 tablet:p-6">
           <h2 className="font-display text-section font-semibold text-ink">Where the money went</h2>
           <div className={`mt-6 flex flex-col items-center gap-6 tablet:flex-row desktop:flex-col min-[1440px]:flex-row ${PULSE}`}>
@@ -48,20 +30,9 @@ export function ReportsLoading() {
         </Card>
       </div>
 
-      <Card aria-hidden="true" className="p-5 tablet:p-6">
-        <h2 className="font-display text-section font-semibold text-ink">Month by month</h2>
-        <div className={`mt-6 flex flex-col gap-6 ${PULSE}`}>
-          {Array.from({ length: SKELETON_TABLE_ROWS }, (_, row) => (
-            <div key={row} className="flex gap-6">
-              <Skeleton className="h-3 flex-[3]" />
-              <Skeleton className="h-3 flex-1" />
-              <Skeleton className="h-3 flex-1" />
-              <Skeleton className="h-3 flex-1" />
-              <Skeleton className="h-3 flex-[0.6]" />
-            </div>
-          ))}
-        </div>
-      </Card>
+      <div aria-hidden="true">
+        <ReportTableLoading announce={false} />
+      </div>
     </div>
   )
 }

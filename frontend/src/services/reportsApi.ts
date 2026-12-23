@@ -2,6 +2,8 @@ import type { ApiResponse } from '../types/api'
 import type {
   BiggestSpending,
   BiggestSpendingDto,
+  MonthlySpending,
+  MonthlySpendingDto,
   TotalIncome,
   TotalIncomeDto,
   TotalSpending,
@@ -51,7 +53,30 @@ export const reportsApi = baseApi.injectEndpoints({
       }),
       providesTags: [TRANSACTIONS_LIST_TAG],
     }),
+
+    /**
+     * GET /monthly-spending/{months}: income, expenses and savings for every month in the period
+     * (every week for a one-month report), oldest first. Feeds the chart and the table.
+     */
+    getMonthlySpending: build.query<MonthlySpending[], number>({
+      query: (months) => `/monthly-spending/${months}`,
+      transformResponse: (response: ApiResponse<MonthlySpendingDto[]>) =>
+        (response.data ?? []).map((row) => ({
+          from: row.start_date,
+          to: row.end_date,
+          income: Number(row.income),
+          expenses: Number(row.expenses),
+          saved: Number(row.saved),
+          savingsRate: row.savings_rate === null ? null : Number(row.savings_rate) * 100,
+        })),
+      providesTags: [TRANSACTIONS_LIST_TAG],
+    }),
   }),
 })
 
-export const { useGetTotalIncomeQuery, useGetTotalSpendingQuery, useGetBiggestSpendingQuery } = reportsApi
+export const {
+  useGetTotalIncomeQuery,
+  useGetTotalSpendingQuery,
+  useGetBiggestSpendingQuery,
+  useGetMonthlySpendingQuery,
+} = reportsApi
