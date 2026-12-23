@@ -25,3 +25,22 @@ export interface TotalSpending {
   /** Total divided by the number of calendar months in the period. */
   averagePerMonth: number
 }
+
+/** Data of GET /biggest-spending/{months}, exactly as the API sends it. */
+export interface BiggestSpendingDto {
+  amount: number
+  /** Month name such as "December", or "N/A" when nothing was spent. */
+  month: string
+  /** Top category that month, or "N/A". */
+  category: string
+}
+
+/** The month with the most spending in a report period, as the frontend uses it. */
+export interface BiggestSpending {
+  /** Total spent in that month. */
+  amount: number
+  /** Month name such as "December"; null when nothing was spent in the period. */
+  month: string | null
+  /** Category with the most spending that month; null if there is none. */
+  category: string | null
+}

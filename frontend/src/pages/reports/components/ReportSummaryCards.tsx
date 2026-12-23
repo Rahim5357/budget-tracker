@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { Card } from '../../../components/ui/Card'
 import { cn } from '../../../lib/cn'
 import { formatCurrency } from '../../../lib/format'
-import type { TotalIncome, TotalSpending } from '../../../types/report'
+import type { BiggestSpending, TotalIncome, TotalSpending } from '../../../types/report'
 import type { Report } from '../types'
 import { getBiggestBucket } from '../utils/report'
 import { StatCardSkeleton } from './ReportSummaryCardsLoading'
@@ -45,6 +45,18 @@ interface ReportSummaryCardsProps {
   isIncomeLoading?: boolean
   /** True while total spending for a newly chosen period loads: that card shows its skeleton. */
   isSpendingLoading?: boolean
+  /**
+   * Biggest month from GET /biggest-spending, for reports split into months. Not used for a
+   * one-month report, which shows its biggest week from `report` instead.
+   */
+  biggestSpending?: BiggestSpending
+  /** True while the biggest month for a newly chosen period loads: that card shows its skeleton. */
+  isBiggestLoading?: boolean
+}
+
+/** "₹12,400 spent · mostly Rent", or without the category when there is none. */
+function spentDetail(amount: number, category: string | null): string {
+  return `${formatCurrency(amount)} spent${category ? ` · mostly ${category}` : ''}`
 }
 
 /** The four figures across the top: income, spending, savings and the biggest month (or week). */
@@ -54,11 +66,13 @@ export function ReportSummaryCards({
   totalSpending,
   isIncomeLoading = false,
   isSpendingLoading = false,
+  biggestSpending,
+  isBiggestLoading = false,
 }: ReportSummaryCardsProps) {
   const count = report.buckets.length
   const unit = report.bucketUnit
   const perUnit = (amount: number) => `${formatCurrency(Math.round(amount / count))} a ${unit}`
-  const biggest = getBiggestBucket(report)
+  const biggestWeek = unit === 'week' ? getBiggestBucket(report) : null
   const hasIncome = report.income > 0
   const rate = report.savingsRate
   // Total income and total spent come only from the backend. Its average is per month, so it
@@ -100,15 +114,29 @@ export function ReportSummaryCards({
       ) : (
         <StatCard label="Total saved" value="—" detail="Needs income to work out" />
       )}
-      <StatCard
-        label={unit === 'week' ? 'Biggest week' : 'Biggest month'}
-        value={biggest ? (unit === 'week' ? biggest.label : biggest.label.split(' ')[0]) : '—'}
-        detail={
-          biggest
-            ? `${formatCurrency(biggest.expenses)} spent${biggest.topCategory ? ` · mostly ${biggest.topCategory}` : ''}`
-            : 'Nothing spent yet'
-        }
-      />
+      {unit === 'week' ? (
+        // One-month report: the biggest week, worked out in the browser.
+        <StatCard
+          label="Biggest week"
+          value={biggestWeek ? biggestWeek.label : '—'}
+          detail={biggestWeek ? spentDetail(biggestWeek.expenses, biggestWeek.topCategory) : 'Nothing spent yet'}
+        />
+      ) : isBiggestLoading ? (
+        <StatCardSkeleton index={3} announce="Loading biggest month…" />
+      ) : (
+        // Reports split into months: the biggest month comes only from the backend.
+        <StatCard
+          label="Biggest month"
+          value={biggestSpending?.month ?? '—'}
+          detail={
+            !biggestSpending
+              ? "Couldn't load"
+              : biggestSpending.month
+                ? spentDetail(biggestSpending.amount, biggestSpending.category)
+                : 'Nothing spent yet'
+          }
+        />
+      )}
     </section>
   )
 }

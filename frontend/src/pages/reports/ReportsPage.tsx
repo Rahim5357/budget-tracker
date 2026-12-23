@@ -9,7 +9,7 @@ import { ROUTES } from '../../constants/routes'
 import { downloadTextFile, toCsv } from '../../lib/csv'
 import { todayIsoDate } from '../../lib/date'
 import { getApiErrorMessage } from '../../services/apiError'
-import { useGetTotalIncomeQuery, useGetTotalSpendingQuery } from '../../services/reportsApi'
+import { useGetBiggestSpendingQuery, useGetTotalIncomeQuery, useGetTotalSpendingQuery } from '../../services/reportsApi'
 import { useGetTransactionsQuery } from '../../services/transactionsApi'
 import type { Transaction } from '../../types/transaction'
 import { IncomeExpenseChart } from './components/IncomeExpenseChart'
@@ -39,16 +39,24 @@ export default function ReportsPage() {
   const [today] = useState(todayIsoDate)
   const [period, setPeriod] = useState<ReportPeriod>(DEFAULT_REPORT_PERIOD)
   const periodLabelId = useId()
-  // The Total income and Total spent cards show only the backend's figures.
+  // The Total income, Total spent and Biggest month cards show only the backend's figures.
   const totalIncomeQuery = useGetTotalIncomeQuery(REPORT_PERIOD_MONTHS[period])
   const totalSpendingQuery = useGetTotalSpendingQuery(REPORT_PERIOD_MONTHS[period])
+  // A one-month report shows its biggest week instead: the backend could only answer "this month".
+  const isMonthlyReport = period !== 'month'
+  const biggestSpendingQuery = useGetBiggestSpendingQuery(REPORT_PERIOD_MONTHS[period], { skip: !isMonthlyReport })
   // The loading screen covers the first load of every request. If only a total fails,
   // the rest of the report still shows and its card says so.
-  const isLoading = transactionsQuery.isLoading || totalIncomeQuery.isLoading || totalSpendingQuery.isLoading
+  const isLoading =
+    transactionsQuery.isLoading ||
+    totalIncomeQuery.isLoading ||
+    totalSpendingQuery.isLoading ||
+    biggestSpendingQuery.isLoading
   // After a period change, currentData is empty until that period's figure arrives:
   // each card shows its own skeleton meanwhile instead of the previous period's number.
   const isIncomeLoading = totalIncomeQuery.isFetching && !totalIncomeQuery.currentData
   const isSpendingLoading = totalSpendingQuery.isFetching && !totalSpendingQuery.currentData
+  const isBiggestLoading = biggestSpendingQuery.isFetching && !biggestSpendingQuery.currentData
 
   const report = useMemo(() => buildReport(transactions, period, today), [transactions, period, today])
   const hasTransactions = transactions.length > 0
@@ -107,6 +115,8 @@ export default function ReportsPage() {
           totalSpending={totalSpendingQuery.currentData}
           isIncomeLoading={isIncomeLoading}
           isSpendingLoading={isSpendingLoading}
+          biggestSpending={biggestSpendingQuery.currentData}
+          isBiggestLoading={isBiggestLoading}
         />
         {report.income <= 0 && <NoIncomeCard />}
         <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] desktop:items-start">
