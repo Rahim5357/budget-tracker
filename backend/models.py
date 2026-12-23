@@ -95,6 +95,13 @@ class TotalSpendingResponse(BaseModel):
     total_spending: float
     average_spending: float
 
+class BiggestSpendingResponse(BaseModel):
+    """Response model for the biggest spending month report."""
+
+    amount: float  # total spending in that month
+    month: str  # e.g. "December"
+    category: str
+
 # Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
     """Standard shape for every API response."""

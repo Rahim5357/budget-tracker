@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from database_models import TransactionDB
-from models import ApiResponse, TotalIncomeResponse, TotalSpendingResponse
+from models import ApiResponse, TotalIncomeResponse, TotalSpendingResponse, BiggestSpendingResponse
 
 
 router = APIRouter(tags=["Reports"])
@@ -106,5 +106,99 @@ def get_total_spending(
         data=TotalSpendingResponse(
             total_spending=float(total_spending),
             average_spending=float(total_spending / selected_month),
+        ),
+    )
+
+
+@router.get("/biggest-spending/{selected_month}", response_model=ApiResponse[BiggestSpendingResponse])
+def get_biggest_spending(selected_month: int, db: Session = Depends(get_db)):
+    """The month with the highest spending in the period, that month's total
+    spending, and its highest spending category."""
+
+    if selected_month not in ALLOWED_MONTHS:
+        raise HTTPException(
+            status_code=400,
+            detail="selected_month must be 1, 3, 6, or 12."
+        )
+
+    today = date.today()
+    start_date = period_start(selected_month, today)
+
+    # Query 1: Find the highest spending month
+    total_spending = func.coalesce(
+        func.sum(TransactionDB.amount), 0
+    )
+
+    result = db.execute(
+        select(
+            func.date_trunc("month", TransactionDB.date).label("month"),
+            total_spending.label("total_spending")
+        ).where(
+            func.lower(TransactionDB.type) == "expense",
+            TransactionDB.date >= start_date,
+            TransactionDB.date <= today,
+        ).group_by(
+            func.date_trunc("month", TransactionDB.date)
+        ).order_by(
+            total_spending.desc(),
+            func.date_trunc("month", TransactionDB.date).desc()
+        ).limit(1)
+    ).first()
+
+    if result is None:
+        return ApiResponse(
+            status="success",
+            message="No spending transactions found.",
+            isError=False,
+            data=BiggestSpendingResponse(
+                amount=0.0,
+                month="N/A",
+                category="N/A"
+            ),
+        )
+
+    # Query 2: Find the highest spending category in that month
+    month_start = result.month.date()
+
+    if month_start.month == 12:
+        next_month = month_start.replace(
+            year=month_start.year + 1,
+            month=1
+        )
+    else:
+        next_month = month_start.replace(
+            month=month_start.month + 1
+        )
+
+    # Categories are grouped case-insensitively ("Food" and "food" are one);
+    # min() picks one spelling to return. Like the month total, stop at today.
+    category_total = func.sum(TransactionDB.amount)
+    category_name = func.min(TransactionDB.category)
+
+    category_result = db.execute(
+        select(
+            category_name.label("category"),
+            category_total.label("category_total")
+        ).where(
+            func.lower(TransactionDB.type) == "expense",
+            TransactionDB.date >= month_start,
+            TransactionDB.date < next_month,
+            TransactionDB.date <= today,
+        ).group_by(
+            func.lower(TransactionDB.category)
+        ).order_by(
+            category_total.desc(),
+            category_name,  # a tie picks the same category every time
+        ).limit(1)
+    ).first()
+
+    return ApiResponse(
+        status="success",
+        message="Biggest spending details fetched successfully.",
+        isError=False,
+        data=BiggestSpendingResponse(
+            amount=float(result.total_spending),
+            month=result.month.strftime("%B"),
+            category=category_result.category if category_result else "N/A"
         ),
     )
