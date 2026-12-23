@@ -9,15 +9,17 @@ import { ROUTES } from '../../constants/routes'
 import { downloadTextFile, toCsv } from '../../lib/csv'
 import { todayIsoDate } from '../../lib/date'
 import { getApiErrorMessage } from '../../services/apiError'
+import { useGetTotalIncomeQuery } from '../../services/reportsApi'
 import { useGetTransactionsQuery } from '../../services/transactionsApi'
 import type { Transaction } from '../../types/transaction'
 import { IncomeExpenseChart } from './components/IncomeExpenseChart'
 import { ReportsLoading } from './components/ReportsLoading'
 import { EmptyPeriodCard, NoIncomeCard, NoReportCard, ReportErrorCard } from './components/ReportStates'
 import { ReportSummaryCards } from './components/ReportSummaryCards'
+import { ReportSummaryCardsLoading } from './components/ReportSummaryCardsLoading'
 import { ReportTable } from './components/ReportTable'
 import { SpendingDonut } from './components/SpendingDonut'
-import { DEFAULT_REPORT_PERIOD, REPORT_PERIOD_OPTIONS } from './constants'
+import { DEFAULT_REPORT_PERIOD, REPORT_PERIOD_MONTHS, REPORT_PERIOD_OPTIONS } from './constants'
 import type { ReportPeriod } from './types'
 import { buildReport, formatReportRange, getEmptyPeriodHelp, toReportCsvRows } from './utils/report'
 
@@ -38,6 +40,14 @@ export default function ReportsPage() {
   const [today] = useState(todayIsoDate)
   const [period, setPeriod] = useState<ReportPeriod>(DEFAULT_REPORT_PERIOD)
   const periodLabelId = useId()
+  // The Total income card shows only the backend's figure.
+  const totalIncomeQuery = useGetTotalIncomeQuery(REPORT_PERIOD_MONTHS[period])
+  // The loading screen covers the first load of both requests. If only total income fails,
+  // the rest of the report still shows and the card says so.
+  const isLoading = transactionsQuery.isLoading || totalIncomeQuery.isLoading
+  // After a period change, currentData is empty until that period's figures arrive:
+  // the cards show their own loader meanwhile instead of the previous period's numbers.
+  const isTotalsLoading = totalIncomeQuery.isFetching && !totalIncomeQuery.currentData
 
   const report = useMemo(() => buildReport(transactions, period, today), [transactions, period, today])
   const hasTransactions = transactions.length > 0
@@ -49,7 +59,7 @@ export default function ReportsPage() {
 
   const renderActions = () => {
     if (transactionsQuery.isError) return null
-    if (transactionsQuery.isLoading) {
+    if (isLoading) {
       return (
         <div aria-hidden="true" className="flex gap-3 animate-pulse motion-reduce:animate-none">
           <Skeleton shape="control" className="h-12 w-80 max-w-[60vw]" />
@@ -72,7 +82,7 @@ export default function ReportsPage() {
   }
 
   const renderBody = () => {
-    if (transactionsQuery.isLoading) return <ReportsLoading />
+    if (isLoading) return <ReportsLoading />
     if (transactionsQuery.isError) {
       return (
         <ReportErrorCard
@@ -90,7 +100,11 @@ export default function ReportsPage() {
     }
     return (
       <div className="flex flex-col gap-5">
-        <ReportSummaryCards report={report} />
+        {isTotalsLoading ? (
+          <ReportSummaryCardsLoading />
+        ) : (
+          <ReportSummaryCards report={report} totalIncome={totalIncomeQuery.currentData} />
+        )}
         {report.income <= 0 && <NoIncomeCard />}
         <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] desktop:items-start">
           <IncomeExpenseChart buckets={report.buckets} />
@@ -101,7 +115,7 @@ export default function ReportsPage() {
     )
   }
 
-  const showIntro = !transactionsQuery.isLoading && !transactionsQuery.isError && !hasTransactions
+  const showIntro = !isLoading && !transactionsQuery.isError && !hasTransactions
 
   return (
     <PageContainer width="wide">
@@ -110,7 +124,7 @@ export default function ReportsPage() {
         subtitle={showIntro ? INTRO : formatReportRange(period, today)}
         actions={renderActions()}
       />
-      <div aria-busy={transactionsQuery.isLoading}>{renderBody()}</div>
+      <div aria-busy={isLoading}>{renderBody()}</div>
     </PageContainer>
   )
 }
