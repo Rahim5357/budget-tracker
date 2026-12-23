@@ -1,6 +1,7 @@
 import type { CsvCell } from '../../../lib/csv'
 import { parseIsoDate, toIsoDate } from '../../../lib/date'
 import { isIncome } from '../../../lib/transactionKind'
+import type { MonthlySpending } from '../../../types/report'
 import type { Transaction } from '../../../types/transaction'
 import {
   CATEGORY_COLORS,
@@ -183,6 +184,38 @@ export function buildReport(transactions: readonly Transaction[], period: Report
     categories: getCategoryShares(periodExpenses, getCategoryColors(transactions), expenses),
     transactionCount: inPeriod.length,
   }
+}
+
+/**
+ * The report with its chart and table rows taken from GET /monthly-spending: each row gets
+ * its label from the period's month (or week) frames, matched on its first day. The totals
+ * are the rows added up, so the table's total row matches them. A frame the API did not send
+ * stays at zero.
+ */
+export function withMonthlySpending(report: Report, rows: readonly MonthlySpending[], today: string): Report {
+  const frames = report.bucketUnit === 'week' ? getWeekFrames(report.from) : getMonthFrames(report.from, REPORT_PERIOD_MONTHS[report.period])
+  const byFirstDay = new Map(rows.map((row) => [row.from, row]))
+
+  const buckets = frames.map((frame): ReportBucket => {
+    const row = byFirstDay.get(frame.from)
+    const income = row?.income ?? 0
+    const expenses = row?.expenses ?? 0
+    return {
+      ...frame,
+      income,
+      expenses,
+      saved: row?.saved ?? 0,
+      savingsRate: row?.savingsRate ?? null,
+      isToDate: isInRange(today, frame.from, frame.to),
+      // The API has no categories per row; only the browser's biggest week card uses this.
+      topCategory: null,
+    }
+  })
+
+  const income = roundToPaise(buckets.reduce((sum, bucket) => sum + bucket.income, 0))
+  const expenses = roundToPaise(buckets.reduce((sum, bucket) => sum + bucket.expenses, 0))
+  const saved = roundToPaise(income - expenses)
+  return { ...report, buckets, income, expenses, saved, savingsRate: savingsRate(income, saved) }
 }
 
 /** The bucket with the most spending, or null if nothing was spent. */

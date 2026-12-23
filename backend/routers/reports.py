@@ -1,4 +1,6 @@
+from calendar import monthrange
 from datetime import date
+from decimal import Decimal
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -204,9 +206,40 @@ def get_biggest_spending(selected_month: int, db: Session = Depends(get_db)):
     )
 
 
+def month_end(first_day: date) -> date:
+    """Last day of the month that `first_day` is in."""
+    return first_day.replace(day=monthrange(first_day.year, first_day.month)[1])
+
+
+def report_buckets(selected_month: int, today: date) -> list[tuple[date, date]]:
+    """(first day, last day) of each row in the period, oldest first.
+
+    A one-month report is split into weeks: 1-7, 8-14, 15-21 and 22 to the
+    month's end. Longer reports have one row per calendar month.
+    """
+    start = period_start(selected_month, today)
+
+    if selected_month == 1:
+        return [
+            (start, start.replace(day=7)),
+            (start.replace(day=8), start.replace(day=14)),
+            (start.replace(day=15), start.replace(day=21)),
+            (start.replace(day=22), month_end(start)),
+        ]
+
+    buckets = []
+    for offset in range(selected_month):
+        months = start.year * 12 + (start.month - 1) + offset
+        first_day = date(months // 12, months % 12 + 1, 1)
+        buckets.append((first_day, month_end(first_day)))
+    return buckets
+
+
 @router.get("/monthly-spending/{selected_month}", response_model=ApiResponse[list[MonthlySpendingResponse]])
 def get_monthly_spending(selected_month: int, db: Session = Depends(get_db)):
-    """Income, expenses, saved, and savings rate for each month in the period."""
+    """Income, expenses, saved and savings rate for each month in the period
+    (each week for a one-month report), oldest first. Every month or week
+    is included, with zeros when nothing was recorded. Counts up to today."""
 
     if selected_month not in ALLOWED_MONTHS:
         raise HTTPException(
@@ -215,50 +248,44 @@ def get_monthly_spending(selected_month: int, db: Session = Depends(get_db)):
         )
 
     today = date.today()
-    start_date = period_start(selected_month, today)
+    buckets = report_buckets(selected_month, today)
 
-    # Query: Group by month and type (income/expense), sum amounts
-    monthly_data = db.execute(
+    # One total per day and type; at most 366 days x 2 types, so the rows
+    # are put into their month or week here rather than in SQL.
+    daily_totals = db.execute(
         select(
-            func.date_trunc("month", TransactionDB.date).label("month"),
+            TransactionDB.date,
             func.lower(TransactionDB.type).label("type"),
-            func.coalesce(func.sum(TransactionDB.amount), 0).label("total")
+            func.sum(TransactionDB.amount).label("total"),
         ).where(
-            TransactionDB.date >= start_date,
+            func.lower(TransactionDB.type).in_(("income", "expense")),
+            TransactionDB.date >= buckets[0][0],
             TransactionDB.date <= today,
         ).group_by(
-            func.date_trunc("month", TransactionDB.date),
-            func.lower(TransactionDB.type)
-        ).order_by(
-            func.date_trunc("month", TransactionDB.date)
+            TransactionDB.date,
+            func.lower(TransactionDB.type),
         )
     ).all()
 
-    # Organize data into a dictionary keyed by month
-    monthly_dict = {}
-    for row in monthly_data:
-        month_str = row.month.strftime("%B")
-        if month_str not in monthly_dict:
-            monthly_dict[month_str] = {"income": 0.0, "expenses": 0.0}
-        if row.type == "income":
-            monthly_dict[month_str]["income"] = float(row.total)
-        elif row.type == "expense":
-            monthly_dict[month_str]["expenses"] = float(row.total)
+    totals = [{"income": Decimal(0), "expense": Decimal(0)} for _ in buckets]
+    for row in daily_totals:
+        for index, (first_day, last_day) in enumerate(buckets):
+            if first_day <= row.date <= last_day:
+                totals[index][row.type] += row.total
+                break
 
-    # Build the response list
     response_list = []
-    for month in sorted(monthly_dict.keys(), key=lambda m: date.strptime(m, "%B").month):
-        income = monthly_dict[month]["income"]
-        expenses = monthly_dict[month]["expenses"]
+    for (first_day, last_day), total in zip(buckets, totals):
+        income = total["income"]
+        expenses = total["expense"]
         saved = income - expenses
-        savings_rate = (saved / income) if income > 0 else 0.0
-
         response_list.append(MonthlySpendingResponse(
-            month=month,
-            income=income,
-            expenses=expenses,
-            saved=saved,
-            savings_rate=savings_rate
+            start_date=first_day,
+            end_date=last_day,
+            income=float(income),
+            expenses=float(expenses),
+            saved=float(saved),
+            savings_rate=float(saved / income) if income > 0 else None,
         ))
 
     return ApiResponse(

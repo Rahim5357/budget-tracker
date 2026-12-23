@@ -44,3 +44,29 @@ export interface BiggestSpending {
   /** Category with the most spending that month; null if there is none. */
   category: string | null
 }
+
+/** One row of GET /monthly-spending/{months}, exactly as the API sends it. */
+export interface MonthlySpendingDto {
+  /** YYYY-MM-DD of the first day of the month (or week, for a one-month report). */
+  start_date: string
+  /** YYYY-MM-DD of the last day. */
+  end_date: string
+  income: number
+  expenses: number
+  saved: number
+  /** saved / income as a decimal (0.25 = 25%), or null without income. */
+  savings_rate: number | null
+}
+
+/** One month (or week) of income and expenses, as the frontend uses it. */
+export interface MonthlySpending {
+  /** YYYY-MM-DD of the first day. */
+  from: string
+  /** YYYY-MM-DD of the last day. */
+  to: string
+  income: number
+  expenses: number
+  saved: number
+  /** Share of income kept, as a percentage (25 = 25%), or null without income. */
+  savingsRate: number | null
+}
