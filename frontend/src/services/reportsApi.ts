@@ -1,9 +1,23 @@
 import type { ApiResponse } from '../types/api'
-import type { TotalIncome, TotalIncomeDto, TotalSpending, TotalSpendingDto } from '../types/report'
+import type {
+  BiggestSpending,
+  BiggestSpendingDto,
+  TotalIncome,
+  TotalIncomeDto,
+  TotalSpending,
+  TotalSpendingDto,
+} from '../types/report'
 import { API_TAGS, baseApi } from './baseApi'
 
 /** Report figures are worked out from transactions, so saving a transaction refetches them. */
 const TRANSACTIONS_LIST_TAG = { type: API_TAGS.transaction, id: 'LIST' } as const
+
+/** The API sends "N/A" for a month or category it has none of. */
+const NOT_AVAILABLE = 'N/A'
+
+function orNull(value: string | undefined): string | null {
+  return value && value !== NOT_AVAILABLE ? value : null
+}
 
 export const reportsApi = baseApi.injectEndpoints({
   endpoints: (build) => ({
@@ -26,7 +40,18 @@ export const reportsApi = baseApi.injectEndpoints({
       }),
       providesTags: [TRANSACTIONS_LIST_TAG],
     }),
+
+    /** GET /biggest-spending/{months}: the month with the most spending in the period, its total and top category. */
+    getBiggestSpending: build.query<BiggestSpending, number>({
+      query: (months) => `/biggest-spending/${months}`,
+      transformResponse: (response: ApiResponse<BiggestSpendingDto>) => ({
+        amount: Number(response.data?.amount ?? 0),
+        month: orNull(response.data?.month),
+        category: orNull(response.data?.category),
+      }),
+      providesTags: [TRANSACTIONS_LIST_TAG],
+    }),
   }),
 })
 
-export const { useGetTotalIncomeQuery, useGetTotalSpendingQuery } = reportsApi
+export const { useGetTotalIncomeQuery, useGetTotalSpendingQuery, useGetBiggestSpendingQuery } = reportsApi
