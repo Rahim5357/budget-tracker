@@ -89,6 +89,12 @@ class TotalIncomeResponse(BaseModel):
     total_income: float
     average_income: float
 
+class TotalSpendingResponse(BaseModel):
+    """Response model for total spending report."""
+
+    total_spending: float
+    average_spending: float
+
 # Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
     """Standard shape for every API response."""
