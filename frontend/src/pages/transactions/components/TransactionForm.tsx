@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { AlertCircleIcon } from '../../../components/icons'
+import { AlertCircleIcon, TagIcon } from '../../../components/icons'
 import { AmountInput } from '../../../components/ui/AmountInput'
 import { Button, ButtonLink } from '../../../components/ui/Button'
 import { Card } from '../../../components/ui/Card'
@@ -8,6 +8,7 @@ import { Field } from '../../../components/ui/Field'
 import { Input } from '../../../components/ui/Input'
 import { RadioGroup } from '../../../components/ui/RadioGroup'
 import { Select, type SelectOption } from '../../../components/ui/Select'
+import { Skeleton } from '../../../components/ui/Skeleton'
 import { Textarea } from '../../../components/ui/Textarea'
 import { ROUTES } from '../../../constants/routes'
 import { getCategoryChoices } from '../../../lib/categories'
@@ -25,26 +26,40 @@ import { ReceiptPicker } from './ReceiptPicker'
 
 interface TransactionFormProps {
   form: ReturnType<typeof useAddTransactionForm>
-  /** Existing transactions, whose categories are offered too. Empty while loading. */
+  /** Existing transactions, whose income categories are offered too. Empty while loading. */
   transactions: readonly Transaction[]
+  /** The saved categories (GET /categories), offered for expenses. */
+  expenseCategories: readonly string[]
+  /** How loading the saved categories is going. */
+  expenseCategoriesStatus: ExpenseCategoriesStatus
 }
 
-export function TransactionForm({ form, transactions }: TransactionFormProps) {
+export interface ExpenseCategoriesStatus {
+  isLoading: boolean
+  /** Why they couldn't be loaded, if they couldn't. */
+  error: string | null
+  onRetry: () => void
+  isRetrying: boolean
+}
+
+const CATEGORY_SKELETON_WIDTHS = ['w-28', 'w-24', 'w-32', 'w-20', 'w-28']
+
+export function TransactionForm({ form, transactions, expenseCategories, expenseCategoriesStatus }: TransactionFormProps) {
   const { formRef, values, setValue, errors, submitError, isSaving, handleSubmit } = form
 
   const categoryOptions = useMemo<SelectOption[]>(
     () =>
-      getCategoryChoices(values.type, transactions).map((category) => ({
+      getCategoryChoices(values.type, transactions, expenseCategories).map((category) => ({
         value: category,
         label: category,
       })),
-    [values.type, transactions],
+    [values.type, transactions, expenseCategories],
   )
 
   // Expense and income have different categories, so a choice that no longer fits is cleared.
   const changeType = (type: TransactionKind) => {
     setValue('type', type)
-    if (!getCategoryChoices(type, transactions).includes(values.category)) setValue('category', '')
+    if (!getCategoryChoices(type, transactions, expenseCategories).includes(values.category)) setValue('category', '')
   }
 
   return (
@@ -130,16 +145,20 @@ export function TransactionForm({ form, transactions }: TransactionFormProps) {
         </Field>
 
         <Field label="Category" group error={errors.category} className="tablet:col-span-2">
-          {(_id, labelId, describedBy) => (
-            <RadioGroup
-              labelledBy={labelId}
-              options={categoryOptions}
-              value={values.category}
-              onValueChange={(category) => setValue('category', category)}
-              describedBy={describedBy}
-              invalid={Boolean(errors.category)}
-            />
-          )}
+          {(_id, labelId, describedBy) =>
+            values.type === 'expense' && categoryOptions.length === 0 ? (
+              <ExpenseCategoriesMessage status={expenseCategoriesStatus} />
+            ) : (
+              <RadioGroup
+                labelledBy={labelId}
+                options={categoryOptions}
+                value={values.category}
+                onValueChange={(category) => setValue('category', category)}
+                describedBy={describedBy}
+                invalid={Boolean(errors.category)}
+              />
+            )
+          }
         </Field>
 
         <Field label="Paid with" group error={errors.paymentMethod} className="tablet:col-span-2">
@@ -205,5 +224,52 @@ export function TransactionForm({ form, transactions }: TransactionFormProps) {
         </div>
       </form>
     </Card>
+  )
+}
+
+/** What the expense category field shows with no chips: placeholders while loading, an error, or none saved yet. */
+function ExpenseCategoriesMessage({ status }: { status: ExpenseCategoriesStatus }) {
+  if (status.isLoading) {
+    return (
+      <div role="status" className="flex flex-wrap gap-2.5 animate-pulse motion-reduce:animate-none">
+        <span className="sr-only">Loading categories…</span>
+        {CATEGORY_SKELETON_WIDTHS.map((width, index) => (
+          <Skeleton key={index} className={`h-10 ${width}`} />
+        ))}
+      </div>
+    )
+  }
+
+  if (status.error) {
+    return (
+      <div className="flex flex-col items-start gap-3 rounded-control border border-danger/20 bg-danger-bg px-3.5 py-3 tablet:flex-row tablet:items-center tablet:justify-between">
+        <p className="flex items-start gap-2 text-helper text-danger-text">
+          <AlertCircleIcon className="mt-0.5 size-4 shrink-0" strokeWidth={2} />
+          <span>
+            <span className="font-semibold">Couldn’t load categories.</span> {status.error}
+          </span>
+        </p>
+        <Button variant="secondary" onClick={status.onRetry} disabled={status.isRetrying} className="shrink-0">
+          {status.isRetrying ? 'Retrying…' : 'Try again'}
+        </Button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-3 rounded-control border border-dashed border-input-border px-4 py-4 tablet:flex-row tablet:items-center tablet:justify-between">
+      <p className="flex items-start gap-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-control bg-primary-tint text-primary">
+          <TagIcon className="size-5" strokeWidth={2} />
+        </span>
+        <span>
+          <span className="block text-body font-semibold text-ink">No categories yet</span>
+          <span className="block text-helper text-ink-muted">Add one on the Budgets page to use it here.</span>
+        </span>
+      </p>
+      <ButtonLink variant="secondary" to={ROUTES.budgets.path} className="shrink-0">
+        Add a category
+      </ButtonLink>
+    </div>
   )
 }
