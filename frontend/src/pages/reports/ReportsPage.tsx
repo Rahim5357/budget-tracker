@@ -198,7 +198,8 @@ export default function ReportsPage() {
         />
         {/* Same source as the Total saved card, so the two always agree. */}
         {totalIncomeQuery.currentData && totalIncomeQuery.currentData.total <= 0 && <NoIncomeCard />}
-        <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] desktop:items-start">
+        {/* Side by side on desktop, both cards as tall as the taller one. */}
+        <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           {renderChart()}
           {renderDonut()}
         </div>
