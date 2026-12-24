@@ -113,6 +113,12 @@ class MonthlySpendingResponse(BaseModel):
     saved: float  # income - expenses
     savings_rate: float | None  # saved / income, as a decimal (0.25 = 25%); None without income
 
+class WhereMoneyWentResponse(BaseModel):
+    """Total spending in one category for the report period."""
+
+    category: str  # e.g. "Food & groceries"; "Uncategorised" for a blank category
+    amount: float  # total spent in that category
+
 # Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
     """Standard shape for every API response."""
