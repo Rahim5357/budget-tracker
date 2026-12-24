@@ -39,7 +39,11 @@ export function IncomeExpenseChart({ buckets }: IncomeExpenseChartProps) {
         </ul>
       </div>
 
-      <div className="mt-8 flex h-60 items-stretch border-b border-line" onPointerLeave={() => setActiveIndex(null)}>
+      {/* 240px tall; on desktop it grows to fill the card when the donut beside it is taller. */}
+      <div
+        className="mt-8 flex h-60 items-stretch border-b border-line desktop:h-auto desktop:min-h-60 desktop:flex-1"
+        onPointerLeave={() => setActiveIndex(null)}
+      >
         {buckets.map((bucket, index) => {
           const isActive = activeIndex === index
           return (

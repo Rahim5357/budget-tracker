@@ -1,7 +1,7 @@
 import type { CsvCell } from '../../../lib/csv'
 import { parseIsoDate, toIsoDate } from '../../../lib/date'
 import { isIncome } from '../../../lib/transactionKind'
-import type { MonthlySpending } from '../../../types/report'
+import type { CategorySpending, MonthlySpending } from '../../../types/report'
 import type { Transaction } from '../../../types/transaction'
 import {
   CATEGORY_COLORS,
@@ -91,8 +91,8 @@ function getWeekFrames(from: string): BucketFrame[] {
 }
 
 /** Spending per category, biggest first, matched without regard to case. */
-function getCategoryTotals(expenses: readonly Transaction[]): { name: string; amount: number }[] {
-  const totals = new Map<string, { name: string; amount: number }>()
+function getCategoryTotals(expenses: readonly Transaction[]): CategorySpending[] {
+  const totals = new Map<string, CategorySpending>()
   for (const transaction of expenses) {
     const name = categoryName(transaction)
     const key = name.toLowerCase()
@@ -107,7 +107,7 @@ function getCategoryTotals(expenses: readonly Transaction[]): { name: string; am
  * The colour slot of each of the biggest categories of all time (lower-cased name → colour).
  * Based on all transactions, so a category keeps its colour whichever period is shown.
  */
-function getCategoryColors(transactions: readonly Transaction[]): Map<string, string> {
+export function getCategoryColors(transactions: readonly Transaction[]): Map<string, string> {
   const expenses = transactions.filter((transaction) => !isIncome(transaction))
   return new Map(
     getCategoryTotals(expenses)
@@ -116,8 +116,12 @@ function getCategoryColors(transactions: readonly Transaction[]): Map<string, st
   )
 }
 
-function getCategoryShares(
-  expenses: readonly Transaction[],
+/**
+ * Donut slices from per-category totals (biggest first): the coloured categories by name,
+ * and the rest added up as "Other", each with its share of `total`.
+ */
+export function getCategoryShares(
+  totals: readonly CategorySpending[],
   colors: ReadonlyMap<string, string>,
   total: number,
 ): CategoryShare[] {
@@ -125,7 +129,7 @@ function getCategoryShares(
   const named: CategoryShare[] = []
   let other = 0
 
-  for (const { name, amount } of getCategoryTotals(expenses)) {
+  for (const { name, amount } of totals) {
     const color = colors.get(name.toLowerCase())
     if (color) named.push({ name, amount: roundToPaise(amount), percent: (amount / total) * 100, isOther: false, color })
     else other += amount
@@ -181,7 +185,7 @@ export function buildReport(transactions: readonly Transaction[], period: Report
     expenses,
     saved,
     savingsRate: savingsRate(income, saved),
-    categories: getCategoryShares(periodExpenses, getCategoryColors(transactions), expenses),
+    categories: getCategoryShares(getCategoryTotals(periodExpenses), getCategoryColors(transactions), expenses),
     transactionCount: inPeriod.length,
   }
 }

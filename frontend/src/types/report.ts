@@ -70,3 +70,16 @@ export interface MonthlySpending {
   /** Share of income kept, as a percentage (25 = 25%), or null without income. */
   savingsRate: number | null
 }
+
+/** One row of GET /where-money-went/{months}, exactly as the API sends it. */
+export interface WhereMoneyWentDto {
+  /** Category name; "Uncategorised" for expenses saved without one. */
+  category: string
+  amount: number
+}
+
+/** Total spent in one category for a report period, as the frontend uses it. */
+export interface CategorySpending {
+  name: string
+  amount: number
+}

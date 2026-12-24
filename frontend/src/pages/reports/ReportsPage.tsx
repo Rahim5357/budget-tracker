@@ -14,6 +14,7 @@ import {
   useGetMonthlySpendingQuery,
   useGetTotalIncomeQuery,
   useGetTotalSpendingQuery,
+  useGetWhereMoneyWentQuery,
 } from '../../services/reportsApi'
 import { useGetTransactionsQuery } from '../../services/transactionsApi'
 import type { Transaction } from '../../types/transaction'
@@ -26,9 +27,18 @@ import { ReportTable } from './components/ReportTable'
 import { ReportTableLoading } from './components/ReportTableLoading'
 import { SectionErrorCard } from './components/SectionErrorCard'
 import { SpendingDonut } from './components/SpendingDonut'
+import { SpendingDonutLoading } from './components/SpendingDonutLoading'
 import { DEFAULT_REPORT_PERIOD, REPORT_PERIOD_MONTHS, REPORT_PERIOD_OPTIONS } from './constants'
 import type { ReportPeriod } from './types'
-import { buildReport, formatReportRange, getEmptyPeriodHelp, toReportCsvRows, withMonthlySpending } from './utils/report'
+import {
+  buildReport,
+  formatReportRange,
+  getCategoryColors,
+  getCategoryShares,
+  getEmptyPeriodHelp,
+  toReportCsvRows,
+  withMonthlySpending,
+} from './utils/report'
 
 const NO_TRANSACTIONS: readonly Transaction[] = []
 const INTRO = 'Your totals, trends and categories over time'
@@ -55,6 +65,8 @@ export default function ReportsPage() {
   const biggestSpendingQuery = useGetBiggestSpendingQuery(REPORT_PERIOD_MONTHS[period], { skip: !isMonthlyReport })
   // "Income vs expenses" and the month-by-month table share one request.
   const monthlySpendingQuery = useGetMonthlySpendingQuery(REPORT_PERIOD_MONTHS[period])
+  // "Where the money went": amounts per category from the backend.
+  const whereMoneyWentQuery = useGetWhereMoneyWentQuery(REPORT_PERIOD_MONTHS[period])
   // The loading screen covers the first load of every request. If only a total fails,
   // the rest of the report still shows and its card says so.
   const isLoading =
@@ -62,7 +74,8 @@ export default function ReportsPage() {
     totalIncomeQuery.isLoading ||
     totalSpendingQuery.isLoading ||
     biggestSpendingQuery.isLoading ||
-    monthlySpendingQuery.isLoading
+    monthlySpendingQuery.isLoading ||
+    whereMoneyWentQuery.isLoading
   // After a period change, currentData is empty until that period's figure arrives:
   // each card shows its own skeleton meanwhile instead of the previous period's number.
   const isIncomeLoading = totalIncomeQuery.isFetching && !totalIncomeQuery.currentData
@@ -70,6 +83,7 @@ export default function ReportsPage() {
   const isBiggestLoading = biggestSpendingQuery.isFetching && !biggestSpendingQuery.currentData
   // The chart and the table show their own skeletons the same way.
   const isMonthlyLoading = monthlySpendingQuery.isFetching && !monthlySpendingQuery.currentData
+  const isWhereMoneyWentLoading = whereMoneyWentQuery.isFetching && !whereMoneyWentQuery.currentData
 
   const report = useMemo(() => buildReport(transactions, period, today), [transactions, period, today])
   const hasTransactions = transactions.length > 0
@@ -80,6 +94,15 @@ export default function ReportsPage() {
     () => (monthlyRows ? withMonthlySpending(report, monthlyRows, today) : null),
     [report, monthlyRows, today],
   )
+  // Donut colours go to the biggest categories of all time, worked out from the transactions,
+  // so a category keeps its colour whichever period is shown. The amounts come from the API.
+  const categoryColors = useMemo(() => getCategoryColors(transactions), [transactions])
+  const categoryRows = whereMoneyWentQuery.currentData
+  const donut = useMemo(() => {
+    if (!categoryRows) return null
+    const total = Math.round(categoryRows.reduce((sum, row) => sum + row.amount, 0) * 100) / 100
+    return { total, categories: getCategoryShares(categoryRows, categoryColors, total) }
+  }, [categoryRows, categoryColors])
   const tableTitle = report.bucketUnit === 'week' ? 'Week by week' : 'Month by month'
   const retryMonthly = () => void monthlySpendingQuery.refetch()
 
@@ -97,6 +120,20 @@ export default function ReportsPage() {
       return <SectionErrorCard title="Income vs expenses" onRetry={retryMonthly} isRetrying={monthlySpendingQuery.isFetching} />
     }
     return <IncomeExpenseChart buckets={monthlyReport.buckets} />
+  }
+
+  const renderDonut = () => {
+    if (isWhereMoneyWentLoading) return <SpendingDonutLoading />
+    if (!donut) {
+      return (
+        <SectionErrorCard
+          title="Where the money went"
+          onRetry={() => void whereMoneyWentQuery.refetch()}
+          isRetrying={whereMoneyWentQuery.isFetching}
+        />
+      )
+    }
+    return <SpendingDonut categories={donut.categories} total={donut.total} />
   }
 
   const renderTable = () => {
@@ -161,9 +198,10 @@ export default function ReportsPage() {
         />
         {/* Same source as the Total saved card, so the two always agree. */}
         {totalIncomeQuery.currentData && totalIncomeQuery.currentData.total <= 0 && <NoIncomeCard />}
-        <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] desktop:items-start">
+        {/* Side by side on desktop, both cards as tall as the taller one. */}
+        <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           {renderChart()}
-          <SpendingDonut categories={report.categories} total={report.expenses} />
+          {renderDonut()}
         </div>
         {renderTable()}
       </div>
