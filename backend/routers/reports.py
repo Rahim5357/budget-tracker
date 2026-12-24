@@ -7,12 +7,15 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from database_models import TransactionDB
-from models import ApiResponse, MonthlySpendingResponse, TotalIncomeResponse, TotalSpendingResponse, BiggestSpendingResponse
+from models import ApiResponse, MonthlySpendingResponse, TotalIncomeResponse, TotalSpendingResponse, BiggestSpendingResponse, WhereMoneyWentResponse
 
 
 router = APIRouter(tags=["Reports"])
 
 ALLOWED_MONTHS = (1, 3, 6, 12)
+
+# Name used for expenses saved without a category, like the Reports page.
+UNCATEGORISED = "Uncategorised"
 
 
 def period_start(selected_month: int, today: date) -> date:
@@ -291,6 +294,59 @@ def get_monthly_spending(selected_month: int, db: Session = Depends(get_db)):
     return ApiResponse(
         status="success",
         message="Monthly spending details fetched successfully.",
+        isError=False,
+        data=response_list
+    )
+
+
+@router.get("/where-money-went/{selected_month}", response_model=ApiResponse[list[WhereMoneyWentResponse]])
+def get_where_money_went(selected_month: int, db: Session = Depends(get_db)):
+    """Total spending per category in the period, biggest first. Categories
+    with no spending are not included; a blank category is "Uncategorised"."""
+
+    if selected_month not in ALLOWED_MONTHS:
+        raise HTTPException(
+            status_code=400,
+            detail="selected_month must be 1, 3, 6, or 12."
+        )
+
+    today = date.today()
+    start_date = period_start(selected_month, today)
+
+    # Categories are grouped ignoring case and surrounding spaces ("Food",
+    # "food" and "Food " are one); min() picks one spelling to return.
+    # Counts up to today, like the other report endpoints.
+    trimmed_category = func.trim(TransactionDB.category)
+    category_total = func.sum(TransactionDB.amount)
+    category_name = func.min(trimmed_category)
+
+    results = db.execute(
+        select(
+            category_name.label("category"),
+            category_total.label("total")
+        ).where(
+            func.lower(TransactionDB.type) == "expense",
+            TransactionDB.date >= start_date,
+            TransactionDB.date <= today,
+        ).group_by(
+            func.lower(trimmed_category)
+        ).order_by(
+            category_total.desc(),
+            category_name,  # a tie picks the same category every time
+        )
+    ).all()
+
+    response_list = [
+        WhereMoneyWentResponse(
+            category=row.category or UNCATEGORISED,
+            amount=float(row.total),
+        )
+        for row in results
+    ]
+
+    return ApiResponse(
+        status="success",
+        message="Where money went details fetched successfully.",
         isError=False,
         data=response_list
     )
