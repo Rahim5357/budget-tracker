@@ -2,12 +2,14 @@ import type { ApiResponse } from '../types/api'
 import type {
   BiggestSpending,
   BiggestSpendingDto,
+  CategorySpending,
   MonthlySpending,
   MonthlySpendingDto,
   TotalIncome,
   TotalIncomeDto,
   TotalSpending,
   TotalSpendingDto,
+  WhereMoneyWentDto,
 } from '../types/report'
 import { API_TAGS, baseApi } from './baseApi'
 
@@ -71,6 +73,14 @@ export const reportsApi = baseApi.injectEndpoints({
         })),
       providesTags: [TRANSACTIONS_LIST_TAG],
     }),
+
+    /** GET /where-money-went/{months}: total spent per category in the period, biggest first. */
+    getWhereMoneyWent: build.query<CategorySpending[], number>({
+      query: (months) => `/where-money-went/${months}`,
+      transformResponse: (response: ApiResponse<WhereMoneyWentDto[]>) =>
+        (response.data ?? []).map((row) => ({ name: row.category, amount: Number(row.amount) })),
+      providesTags: [TRANSACTIONS_LIST_TAG],
+    }),
   }),
 })
 
@@ -79,4 +89,5 @@ export const {
   useGetTotalSpendingQuery,
   useGetBiggestSpendingQuery,
   useGetMonthlySpendingQuery,
+  useGetWhereMoneyWentQuery,
 } = reportsApi
