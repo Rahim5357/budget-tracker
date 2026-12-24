@@ -9,7 +9,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from database import engine
 from database_models import Base
 from models import ApiResponse
-from routers import alerts, budgets, categories, transactions, reports
+from routers import alerts, budgets, categories, transactions, reports, dashboard
 
 
 @asynccontextmanager
@@ -71,3 +71,4 @@ app.include_router(budgets.router)
 app.include_router(categories.router)
 app.include_router(alerts.router)
 app.include_router(reports.router)
+app.include_router(dashboard.router)
