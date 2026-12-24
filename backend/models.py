@@ -119,6 +119,12 @@ class WhereMoneyWentResponse(BaseModel):
     category: str  # e.g. "Food & groceries"; "Uncategorised" for a blank category
     amount: float  # total spent in that category
 
+class DashboardIncome(BaseModel):
+    """Total income in present month"""
+    amount: float
+    categories: list[str]
+    dates: list[datetime.date]
+
 # Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
     """Standard shape for every API response."""
