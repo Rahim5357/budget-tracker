@@ -45,7 +45,15 @@ export function getBudgetProgress(
   transactions: readonly Transaction[],
   today: string,
 ): BudgetProgress {
-  const { from, to } = getPeriodRange(budget.period, today)
+  return getBudgetProgressInRange(budget, transactions, getPeriodRange(budget.period, today))
+}
+
+/** What has been spent against a budget between two dates, such as a month picked on the Dashboard. */
+export function getBudgetProgressInRange(
+  budget: Budget,
+  transactions: readonly Transaction[],
+  { from, to }: DateRange,
+): BudgetProgress {
   const spent = transactions
     .filter(
       (transaction) =>
