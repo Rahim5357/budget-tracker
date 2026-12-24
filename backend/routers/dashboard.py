@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
-from models import ApiResponse, DashboardIncome
+from models import ApiResponse, DashboardIncome, DashboardSpending
 from database import get_db
 from database_models import TransactionDB
+import calendar
 from datetime import date
+from decimal import Decimal
 
 
 router = APIRouter(tags=["Dashboard"])
@@ -37,3 +39,55 @@ def get_income_report(db: Session = Depends(get_db)):
         )
     )
 
+
+def previous_month_start(day: date) -> date:
+    """The 1st of the month before the one that contains day."""
+    if day.month == 1:
+        return date(day.year - 1, 12, 1)
+    return date(day.year, day.month - 1, 1)
+
+
+def same_day_last_month(day: date) -> date:
+    """The same day of the month, one month back, capped at that month's
+    last day (31 March -> 28 or 29 February)."""
+    first_day = previous_month_start(day)
+    last_day = calendar.monthrange(first_day.year, first_day.month)[1]
+    return first_day.replace(day=min(day.day, last_day))
+
+
+def total_spending(db: Session, start: date, end: date) -> Decimal:
+    """Sum of expenses from start through end; 0 when there are none."""
+    return db.scalar(
+        select(func.coalesce(func.sum(TransactionDB.amount), 0)).where(
+            func.lower(TransactionDB.type) == "expense",
+            TransactionDB.date >= start,
+            TransactionDB.date <= end,
+        )
+    )
+
+
+@router.get("/dashboard/spending", response_model=ApiResponse[DashboardSpending])
+def get_spending_report(db: Session = Depends(get_db)):
+    """Spending from the 1st of this month through today, compared with the
+    same days of last month, so a part month is never set against a whole one."""
+    today = date.today()
+
+    current = total_spending(db, today.replace(day=1), today)
+    previous = total_spending(db, previous_month_start(today), same_day_last_month(today))
+
+    # No spending last month means there is nothing to compare with.
+    change = None
+    if previous:
+        change = round(float(abs(current - previous) / previous * 100), 1)
+
+    return ApiResponse(
+        status="success",
+        message="Spending details fetched successfully.",
+        isError=False,
+        data=DashboardSpending(
+            amount=float(current),
+            percentage=change,
+            is_raised=current > previous,
+            last_month=previous_month_start(today).strftime("%B"),
+        ),
+    )
