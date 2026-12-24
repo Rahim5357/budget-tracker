@@ -125,6 +125,14 @@ class DashboardIncome(BaseModel):
     categories: list[str]
     dates: list[datetime.date]
 
+class DashboardSpending(BaseModel):
+    """Spending from the 1st of this month through today, compared with the
+    same days of last month."""
+    amount: float  # spent this month so far
+    percentage: float | None  # change vs the same days last month; None when last month had no spending
+    is_raised: bool  # True when spending is higher than the same days last month
+    last_month: str  # e.g. "November"
+
 # Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
     """Standard shape for every API response."""
