@@ -8,6 +8,7 @@ import { ROUTES } from '../../constants/routes'
 import { todayIsoDate } from '../../lib/date'
 import { getApiErrorMessage } from '../../services/apiError'
 import { useGetBudgetsQuery } from '../../services/budgetsApi'
+import { useGetDashboardIncomeQuery, useGetDashboardSpendingQuery } from '../../services/dashboardApi'
 import { useGetTransactionsQuery } from '../../services/transactionsApi'
 import type { Budget } from '../../types/budget'
 import type { Transaction } from '../../types/transaction'
@@ -18,6 +19,7 @@ import { DashboardActionsLoading, DashboardLoading, DashboardSubtitleLoading } f
 import { DashboardStatCards } from './components/DashboardStatCards'
 import { MonthlySpendingChart } from './components/MonthlySpendingChart'
 import { RecentTransactionsCard } from './components/RecentTransactionsCard'
+import type { LiveFigure } from './types'
 import {
   buildDashboard,
   describeBudgetLeft,
@@ -37,10 +39,27 @@ function getErrorStatus(error: unknown): number | null {
   return null
 }
 
+interface FigureQuery<T> {
+  data?: T
+  isError: boolean
+  isFetching: boolean
+  refetch: () => unknown
+}
+
+/** What a stat card needs from a Dashboard API query; null when the query isn't used. */
+function toLiveFigure<T>(query: FigureQuery<T>, isUsed: boolean): LiveFigure<T> | null {
+  if (!isUsed) return null
+  return { data: query.data, isError: query.isError, onRetry: () => void query.refetch(), isRetrying: query.isFetching }
+}
+
 /**
  * The month at a glance, worked out in the browser from all transactions (GET /transactions)
  * and budgets (GET /budgets). Without transactions nothing can be shown; if only budgets fail,
  * the budget cards say so and the rest of the page still shows.
+ *
+ * In the current month, Income and Spent this month come from GET /dashboard/income and
+ * GET /dashboard/spending instead; those endpoints only cover the current month, so a past
+ * month keeps the figures worked out here. Either card shows its own Retry if its call fails.
  */
 export default function DashboardPage() {
   const transactionsQuery = useGetTransactionsQuery()
@@ -58,6 +77,10 @@ export default function DashboardPage() {
     () => buildDashboard(transactions, budgets, month, today),
     [transactions, budgets, month, today],
   )
+  // Skipped for a past month: the API only covers the current one.
+  const incomeQuery = useGetDashboardIncomeQuery(undefined, { skip: !summary.isCurrentMonth })
+  const spendingQuery = useGetDashboardSpendingQuery(undefined, { skip: !summary.isCurrentMonth })
+
   const budgetsError = budgetsQuery.isError
     ? { onRetry: () => void budgetsQuery.refetch(), isRetrying: budgetsQuery.isFetching }
     : null
@@ -99,7 +122,12 @@ export default function DashboardPage() {
     }
     return (
       <div className="flex flex-col gap-5">
-        <DashboardStatCards summary={summary} isBudgetsError={budgetsQuery.isError} />
+        <DashboardStatCards
+          summary={summary}
+          isBudgetsError={budgetsQuery.isError}
+          income={toLiveFigure(incomeQuery, summary.isCurrentMonth)}
+          spending={toLiveFigure(spendingQuery, summary.isCurrentMonth)}
+        />
 
         <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
           <CategorySpendingCard categories={summary.categories} error={budgetsError} />

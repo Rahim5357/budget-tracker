@@ -3,10 +3,13 @@ import { ArrowDownIcon, ArrowUpIcon } from '../../../components/icons'
 import { Card } from '../../../components/ui/Card'
 import { cn } from '../../../lib/cn'
 import { formatCurrency, formatShortDate } from '../../../lib/format'
+import type { DashboardIncome, DashboardSpending } from '../../../types/dashboard'
 import type { BudgetStatus } from '../../budgets/types'
 import { BudgetProgressBar } from '../../budgets/components/BudgetProgressBar'
+import { StatCardSkeleton } from '../../reports/components/ReportSummaryCardsLoading'
 import { BUDGET_WARNING_PERCENT } from '../constants'
-import type { BudgetOverview, DashboardSummary } from '../types'
+import type { BudgetOverview, DashboardSummary, LiveFigure } from '../types'
+import { formatSameDaysLastMonth } from '../utils/dashboard'
 
 type Tone = 'good' | 'bad'
 
@@ -39,44 +42,110 @@ function StatCard({ label, value, detail, tone, children }: StatCardProps) {
   )
 }
 
-function IncomeCard({ summary }: { summary: DashboardSummary }) {
-  const { income, latestIncome, incomeCount } = summary
-  let detail = 'None recorded yet'
-  if (latestIncome) {
-    const date = formatShortDate(latestIncome.date)
-    const name = latestIncome.category.trim() || latestIncome.description
-    detail = incomeCount === 1 ? `${name} credited ${date}` : `${incomeCount} credits · latest ${date}`
+/** Placeholder while an API figure loads, or a Retry link if it failed. */
+function LiveFigureFallback<T>({ label, index, figure }: { label: string; index: number; figure: LiveFigure<T> }) {
+  if (!figure.isError) return <StatCardSkeleton index={index} announce={`Loading ${label.toLowerCase()}…`} />
+  return (
+    <StatCard
+      label={label}
+      value="—"
+      detail={
+        <>
+          Couldn’t load ·
+          <button
+            type="button"
+            onClick={figure.onRetry}
+            disabled={figure.isRetrying}
+            className="font-medium text-primary underline underline-offset-2 hover:no-underline disabled:opacity-60"
+          >
+            {figure.isRetrying ? 'Retrying…' : 'Retry'}
+          </button>
+        </>
+      }
+    />
+  )
+}
+
+/** "Salary credited 1 Dec" for one income, "3 credits · latest 18 Dec" for more. */
+function describeIncome(count: number, latest: { name: string; date: string } | null): string {
+  if (!latest) return 'None recorded yet'
+  const date = formatShortDate(latest.date)
+  return count === 1 ? `${latest.name} credited ${date}` : `${count} credits · latest ${date}`
+}
+
+/** The current month comes from GET /dashboard/income; past months from the transactions. */
+function IncomeCard({ summary, live }: { summary: DashboardSummary; live: LiveFigure<DashboardIncome> | null }) {
+  if (live) {
+    if (!live.data) return <LiveFigureFallback label="Income" index={0} figure={live} />
+    const { total, count, latest } = live.data
+    const detail = describeIncome(count, latest && { name: latest.category.trim() || 'Income', date: latest.date })
+    return <StatCard label="Income" value={formatCurrency(total)} detail={detail} />
   }
-  return <StatCard label="Income" value={formatCurrency(income)} detail={detail} />
+
+  const { income, latestIncome, incomeCount } = summary
+  const latest = latestIncome && {
+    name: latestIncome.category.trim() || latestIncome.description,
+    date: latestIncome.date,
+  }
+  return <StatCard label="Income" value={formatCurrency(income)} detail={describeIncome(incomeCount, latest)} />
+}
+
+interface SpentStatProps {
+  label: string
+  amount: number
+  /** Whole-number change against `comparedWith`: negative when less was spent. */
+  change: number
+  /** "November", or "1–25 Nov" */
+  comparedWith: string
 }
 
 /** "↓ 20% vs November": less spent is good, more is a warning. */
-function SpentCard({ summary }: { summary: DashboardSummary }) {
-  const { expenses, previousExpenses, previousMonthName, isCurrentMonth } = summary
-  const label = isCurrentMonth ? 'Spent this month' : 'Spent'
-
-  if (previousExpenses <= 0) {
-    return <StatCard label={label} value={formatCurrency(expenses)} detail={`Nothing spent in ${previousMonthName}`} />
-  }
-  const change = Math.round(((expenses - previousExpenses) / previousExpenses) * 100)
+function SpentStat({ label, amount, change, comparedWith }: SpentStatProps) {
   if (change === 0) {
-    return <StatCard label={label} value={formatCurrency(expenses)} detail={`Same as ${previousMonthName}`} />
+    return <StatCard label={label} value={formatCurrency(amount)} detail={`Same as ${comparedWith}`} />
   }
   const Arrow = change < 0 ? ArrowDownIcon : ArrowUpIcon
   return (
     <StatCard
       label={label}
-      value={formatCurrency(expenses)}
+      value={formatCurrency(amount)}
       tone={change < 0 ? 'good' : 'bad'}
       detail={
         <>
           <Arrow className="size-3.5 shrink-0" strokeWidth={2.25} />
           <span className="sr-only">{change < 0 ? 'Down' : 'Up'}</span>
-          {Math.abs(change)}% vs {previousMonthName}
+          {Math.abs(change)}% vs {comparedWith}
         </>
       }
     />
   )
+}
+
+/**
+ * The current month comes from GET /dashboard/spending, which compares it with the same days of
+ * last month ("vs 1–25 Nov"). A past month is worked out from the transactions and compared with
+ * the whole month before it.
+ */
+function SpentCard({ summary, live }: { summary: DashboardSummary; live: LiveFigure<DashboardSpending> | null }) {
+  if (live) {
+    const label = 'Spent this month'
+    if (!live.data) return <LiveFigureFallback label={label} index={1} figure={live} />
+    const { total, changePercent, isRaised } = live.data
+    const days = formatSameDaysLastMonth(summary.to)
+    if (changePercent === null) {
+      return <StatCard label={label} value={formatCurrency(total)} detail={`Nothing spent ${days}`} />
+    }
+    const change = Math.round(changePercent) * (isRaised ? 1 : -1)
+    return <SpentStat label={label} amount={total} change={change} comparedWith={days} />
+  }
+
+  const { expenses, previousExpenses, previousMonthName, isCurrentMonth } = summary
+  const label = isCurrentMonth ? 'Spent this month' : 'Spent'
+  if (previousExpenses <= 0) {
+    return <StatCard label={label} value={formatCurrency(expenses)} detail={`Nothing spent in ${previousMonthName}`} />
+  }
+  const change = Math.round(((expenses - previousExpenses) / previousExpenses) * 100)
+  return <SpentStat label={label} amount={expenses} change={change} comparedWith={previousMonthName} />
 }
 
 function getOverviewStatus({ spent, limit, percent }: BudgetOverview): BudgetStatus {
@@ -119,14 +188,18 @@ interface DashboardStatCardsProps {
   summary: DashboardSummary
   /** Budgets failed to load: the Budget remaining card says so. */
   isBudgetsError: boolean
+  /** From GET /dashboard/income in the current month; null for a past month. */
+  income: LiveFigure<DashboardIncome> | null
+  /** From GET /dashboard/spending in the current month; null for a past month. */
+  spending: LiveFigure<DashboardSpending> | null
 }
 
 /** The four figures across the top: income, spending, budget left and savings for the month. */
-export function DashboardStatCards({ summary, isBudgetsError }: DashboardStatCardsProps) {
+export function DashboardStatCards({ summary, isBudgetsError, income, spending }: DashboardStatCardsProps) {
   return (
     <section aria-label="This month in numbers" className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-4">
-      <IncomeCard summary={summary} />
-      <SpentCard summary={summary} />
+      <IncomeCard summary={summary} live={income} />
+      <SpentCard summary={summary} live={spending} />
       <BudgetRemainingCard budget={summary.budget} isBudgetsError={isBudgetsError} />
       <SavedCard summary={summary} />
     </section>
