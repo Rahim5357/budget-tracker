@@ -127,9 +127,11 @@ def get_spending_by_category(db: Session = Depends(get_db)):
         isError=False,
         data=[
             DashboardSpendingByCategory(
+                id=budget.id,
                 category=budget.category,
                 spending=float(spent_by_category.get(budget.category.strip().lower(), 0)),
                 budget=float(budget.limit_amount),
+                alert_percent=budget.alert_percent,
             )
             for budget in budgets
         ],

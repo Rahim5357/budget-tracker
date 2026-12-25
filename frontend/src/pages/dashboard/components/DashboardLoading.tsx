@@ -17,6 +17,23 @@ function SectionTitle({ children }: { children: string }) {
   return <h2 className="font-display text-section font-semibold text-ink">{children}</h2>
 }
 
+/** Placeholder rows for "Spending by category", here and while that card loads on its own. */
+export function CategoryRowsLoading() {
+  return (
+    <div aria-hidden="true" className={`flex flex-col gap-5 ${PULSE}`}>
+      {CATEGORY_WIDTHS.slice(0, SKELETON_CATEGORY_ROWS).map(([name, amount], index) => (
+        <div key={index} className="flex flex-col gap-2.5">
+          <div className="flex justify-between">
+            <Skeleton className={`h-3 ${name}`} />
+            <Skeleton className={`h-3 ${amount}`} />
+          </div>
+          <Skeleton className="h-2 w-full" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** Placeholder for the header's month menu and Add transaction button. */
 export function DashboardActionsLoading() {
   return (
@@ -47,17 +64,7 @@ export function DashboardLoading() {
       <div aria-hidden="true" className="grid gap-5 desktop:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <Card className="flex flex-col gap-5 p-5 tablet:p-6">
           <SectionTitle>Spending by category</SectionTitle>
-          <div className={`flex flex-col gap-5 ${PULSE}`}>
-            {CATEGORY_WIDTHS.slice(0, SKELETON_CATEGORY_ROWS).map(([name, amount], index) => (
-              <div key={index} className="flex flex-col gap-2.5">
-                <div className="flex justify-between">
-                  <Skeleton className={`h-3 ${name}`} />
-                  <Skeleton className={`h-3 ${amount}`} />
-                </div>
-                <Skeleton className="h-2 w-full" />
-              </div>
-            ))}
-          </div>
+          <CategoryRowsLoading />
         </Card>
 
         <Card className="flex flex-col p-5 tablet:p-6">

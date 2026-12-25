@@ -135,9 +135,11 @@ class DashboardSpending(BaseModel):
 
 class DashboardSpendingByCategory(BaseModel):
     """One monthly budget with what has been spent against it this month so far."""
+    id: UUID  # the budget's id
     category: str  # the budget's category, e.g. "Food & groceries"
     spending: float  # spent in that category from the 1st of this month through today; 0 if nothing
     budget: float  # the budget's monthly limit
+    alert_percent: int  # warn once spending reaches this share of the limit (1 to 100)
 
 # Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
