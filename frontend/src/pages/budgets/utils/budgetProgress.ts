@@ -63,14 +63,13 @@ export function getBudgetProgressInRange(
         transaction.date <= to,
     )
     .reduce((total, transaction) => total + transaction.amount, 0)
-  const percent = budget.limit > 0 ? (spent / budget.limit) * 100 : 0
+  return toBudgetProgress(spent, budget.limit, budget.alertPercent)
+}
 
-  return {
-    spent,
-    left: budget.limit - spent,
-    percent,
-    status: getStatus(spent, budget.limit, percent, budget.alertPercent),
-  }
+/** Progress from what was spent and the limit, such as the figures GET /dashboard/spending-by-category sends. */
+export function toBudgetProgress(spent: number, limit: number, alertPercent: number): BudgetProgress {
+  const percent = limit > 0 ? (spent / limit) * 100 : 0
+  return { spent, left: limit - spent, percent, status: getStatus(spent, limit, percent, alertPercent) }
 }
 
 export interface BudgetTotals {

@@ -36,3 +36,25 @@ export interface DashboardSpending {
   changePercent: number | null
   isRaised: boolean
 }
+
+/** One row of GET /dashboard/spending-by-category, exactly as the API sends it. */
+export interface DashboardCategorySpendingDto {
+  id: string
+  category: string
+  /** Spent in the category from the 1st of this month through today. */
+  spending: number
+  /** The budget's monthly limit. */
+  budget: number
+  /** Whole percentage of the limit, 1 to 100, at which to warn. */
+  alert_percent: number
+}
+
+/** A monthly budget with what has been spent of it this month, as the frontend uses it. */
+export interface DashboardCategorySpending {
+  /** The budget's id. */
+  id: string
+  category: string
+  spent: number
+  limit: number
+  alertPercent: number
+}

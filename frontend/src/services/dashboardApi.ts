@@ -1,9 +1,17 @@
 import type { ApiResponse } from '../types/api'
-import type { DashboardIncome, DashboardIncomeDto, DashboardSpending, DashboardSpendingDto } from '../types/dashboard'
+import type {
+  DashboardCategorySpending,
+  DashboardCategorySpendingDto,
+  DashboardIncome,
+  DashboardIncomeDto,
+  DashboardSpending,
+  DashboardSpendingDto,
+} from '../types/dashboard'
 import { API_TAGS, baseApi } from './baseApi'
 
 /** Dashboard figures are worked out from transactions, so saving a transaction refetches them. */
 const TRANSACTIONS_LIST_TAG = { type: API_TAGS.transaction, id: 'LIST' } as const
+const BUDGETS_LIST_TAG = { type: API_TAGS.budget, id: 'LIST' } as const
 
 /** The API sends the dates in no set order, so find the newest one and its category. */
 function findLatestIncome(dto: DashboardIncomeDto): DashboardIncome['latest'] {
@@ -36,7 +44,23 @@ export const dashboardApi = baseApi.injectEndpoints({
       }),
       providesTags: [TRANSACTIONS_LIST_TAG],
     }),
+
+    /** GET /dashboard/spending-by-category: every monthly budget with what has been spent of it this month, biggest limit first. */
+    getDashboardSpendingByCategory: build.query<DashboardCategorySpending[], void>({
+      query: () => '/dashboard/spending-by-category',
+      transformResponse: (response: ApiResponse<DashboardCategorySpendingDto[]>) =>
+        (response.data ?? []).map((row) => ({
+          id: row.id,
+          category: row.category,
+          spent: Number(row.spending),
+          limit: Number(row.budget),
+          alertPercent: row.alert_percent,
+        })),
+      // Changes to transactions or budgets both change these figures.
+      providesTags: [TRANSACTIONS_LIST_TAG, BUDGETS_LIST_TAG],
+    }),
   }),
 })
 
-export const { useGetDashboardIncomeQuery, useGetDashboardSpendingQuery } = dashboardApi
+export const { useGetDashboardIncomeQuery, useGetDashboardSpendingQuery, useGetDashboardSpendingByCategoryQuery } =
+  dashboardApi
