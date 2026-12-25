@@ -1,5 +1,5 @@
 import type { SelectOption } from '../../../components/ui/Select'
-import { getMonthRange, parseIsoDate, toIsoDate } from '../../../lib/date'
+import { addMonths, getMonthRange, parseIsoDate, toIsoDate } from '../../../lib/date'
 import { formatCurrency } from '../../../lib/format'
 import { isIncome } from '../../../lib/transactionKind'
 import type { Budget } from '../../../types/budget'
@@ -167,6 +167,16 @@ export function formatDayRange(from: string, to: string): string {
   const start = parseIsoDate(from) ?? new Date()
   const end = parseIsoDate(to) ?? new Date()
   return `${start.getDate()}–${end.getDate()} ${shortMonthYear.format(end)}`
+}
+
+/**
+ * The days of last month that GET /dashboard/spending compares this month with:
+ * "1–25 Nov" on 25 Dec, "1–28 Feb" on 31 Mar, "1 Nov" on 1 Dec.
+ */
+export function formatSameDaysLastMonth(today: string): string {
+  const end = parseIsoDate(addMonths(today, -1)) ?? new Date()
+  const month = shortMonth.format(end)
+  return end.getDate() === 1 ? `1 ${month}` : `1–${end.getDate()} ${month}`
 }
 
 /** Bar labels: "48k" from a thousand up, "₹640" below it. */
