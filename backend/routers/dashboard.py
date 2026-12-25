@@ -1,9 +1,9 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import select, func
-from models import ApiResponse, DashboardIncome, DashboardSpending
+from models import ApiResponse, DashboardIncome, DashboardSpending, DashboardSpendingByCategory
 from database import get_db
-from database_models import TransactionDB
+from database_models import TransactionDB, BudgetDB
 import calendar
 from datetime import date
 from decimal import Decimal
@@ -90,4 +90,47 @@ def get_spending_report(db: Session = Depends(get_db)):
             is_raised=current > previous,
             last_month=previous_month_start(today).strftime("%B"),
         ),
+    )
+
+
+
+@router.get("/dashboard/spending-by-category", response_model=ApiResponse[list[DashboardSpendingByCategory]])
+def get_spending_by_category(db: Session = Depends(get_db)):
+    """Every monthly budget with what has been spent in its category from the 1st
+    of this month through today, biggest limit first. Weekly, quarterly and yearly
+    budgets are left out, since they don't line up with a calendar month."""
+    today = date.today()
+
+    # One total per category; categories match ignoring case and surrounding spaces.
+    category_key = func.lower(func.trim(TransactionDB.category))
+    spent_by_category = dict(
+        db.execute(
+            select(category_key, func.sum(TransactionDB.amount))
+            .where(
+                func.lower(TransactionDB.type) == "expense",
+                TransactionDB.date >= today.replace(day=1),
+                TransactionDB.date <= today,
+            )
+            .group_by(category_key)
+        ).all()
+    )
+
+    budgets = db.scalars(
+        select(BudgetDB)
+        .where(func.lower(BudgetDB.period) == "monthly")
+        .order_by(BudgetDB.limit_amount.desc(), func.lower(BudgetDB.category))
+    ).all()
+
+    return ApiResponse(
+        status="success",
+        message="Spending by category fetched successfully.",
+        isError=False,
+        data=[
+            DashboardSpendingByCategory(
+                category=budget.category,
+                spending=float(spent_by_category.get(budget.category.strip().lower(), 0)),
+                budget=float(budget.limit_amount),
+            )
+            for budget in budgets
+        ],
     )
