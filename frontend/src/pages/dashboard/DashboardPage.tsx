@@ -97,10 +97,6 @@ export default function DashboardPage() {
     if (isLoading) return <DashboardActionsLoading />
     return (
       <>
-        <span id={monthLabelId} className="text-body text-ink-secondary">
-          Month
-        </span>
-        <Select labelledBy={monthLabelId} options={monthOptions} value={month} onValueChange={setMonth} className="w-48" />
         <ButtonLink icon={PlusIcon} to={ROUTES.addTransaction.path}>
           Add transaction
         </ButtonLink>
