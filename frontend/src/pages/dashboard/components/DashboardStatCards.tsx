@@ -174,12 +174,31 @@ function BudgetRemainingCard({ budget, isBudgetsError }: { budget: BudgetOvervie
   )
 }
 
-function SavedCard({ summary }: { summary: DashboardSummary }) {
-  const { saved, income, isCurrentMonth } = summary
+interface SavedCardProps {
+  summary: DashboardSummary
+  /** In the current month, saved is worked out from the same API figures the cards beside it show. */
+  income: LiveFigure<DashboardIncome> | null
+  spending: LiveFigure<DashboardSpending> | null
+}
+
+function SavedCard({ summary, income: liveIncome, spending: liveSpending }: SavedCardProps) {
+  let { saved, income } = summary
+  if (liveIncome && liveSpending) {
+    if (!liveIncome.data || !liveSpending.data) {
+      // The Income or Spent card beside it already offers Retry.
+      if (liveIncome.isError || liveSpending.isError) {
+        return <StatCard label="Saved so far" value="—" detail="Needs income and spending" />
+      }
+      return <StatCardSkeleton index={3} announce="Loading saved so far…" />
+    }
+    income = liveIncome.data.total
+    saved = Math.round((income - liveSpending.data.total) * 100) / 100
+  }
+
   if (saved < 0) {
     return <StatCard label="Overspent" value={formatCurrency(-saved)} detail="More spent than earned" tone="bad" />
   }
-  const label = isCurrentMonth ? 'Saved so far' : 'Saved'
+  const label = summary.isCurrentMonth ? 'Saved so far' : 'Saved'
   const detail = income > 0 ? `${Math.round((saved / income) * 100)}% of income` : 'No income recorded'
   return <StatCard label={label} value={formatCurrency(saved)} detail={detail} />
 }
@@ -201,7 +220,7 @@ export function DashboardStatCards({ summary, isBudgetsError, income, spending }
       <IncomeCard summary={summary} live={income} />
       <SpentCard summary={summary} live={spending} />
       <BudgetRemainingCard budget={summary.budget} isBudgetsError={isBudgetsError} />
-      <SavedCard summary={summary} />
+      <SavedCard summary={summary} income={income} spending={spending} />
     </section>
   )
 }
