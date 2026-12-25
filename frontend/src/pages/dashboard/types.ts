@@ -43,6 +43,15 @@ export interface BudgetAlert {
   detail: string
 }
 
+/** A figure from the Dashboard API (GET /dashboard/...), which covers the current month only. */
+export interface LiveFigure<T> {
+  /** Undefined while it loads, or when the first load failed. */
+  data: T | undefined
+  isError: boolean
+  onRetry: () => void
+  isRetrying: boolean
+}
+
 /** Everything the Dashboard shows for one month, worked out from transactions and budgets. */
 export interface DashboardSummary {
   /** YYYY-MM-DD of the first day of the chosen month. */
