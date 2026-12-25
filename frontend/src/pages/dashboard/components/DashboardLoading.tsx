@@ -17,6 +17,36 @@ function SectionTitle({ children }: { children: string }) {
   return <h2 className="font-display text-section font-semibold text-ink">{children}</h2>
 }
 
+/** Placeholder rows for "Spending by category", here and while that card loads on its own. */
+export function CategoryRowsLoading() {
+  return (
+    <div aria-hidden="true" className={`flex flex-col gap-5 ${PULSE}`}>
+      {CATEGORY_WIDTHS.slice(0, SKELETON_CATEGORY_ROWS).map(([name, amount], index) => (
+        <div key={index} className="flex flex-col gap-2.5">
+          <div className="flex justify-between">
+            <Skeleton className={`h-3 ${name}`} />
+            <Skeleton className={`h-3 ${amount}`} />
+          </div>
+          <Skeleton className="h-2 w-full" />
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/** Placeholder bars for "Monthly spending", here and while that chart loads on its own. */
+export function ChartBarsLoading() {
+  return (
+    <div aria-hidden="true" className={`mt-6 flex min-h-60 flex-1 items-end gap-3 desktop:gap-4 ${PULSE}`}>
+      {SKELETON_BAR_HEIGHTS.map((height, index) => (
+        <div key={index} className="flex h-full flex-1 items-end justify-center">
+          <div className="w-full max-w-14 rounded-t-[6px] bg-track" style={{ height: `${height}%` }} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** Placeholder for the header's month menu and Add transaction button. */
 export function DashboardActionsLoading() {
   return (
@@ -47,28 +77,12 @@ export function DashboardLoading() {
       <div aria-hidden="true" className="grid gap-5 desktop:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
         <Card className="flex flex-col gap-5 p-5 tablet:p-6">
           <SectionTitle>Spending by category</SectionTitle>
-          <div className={`flex flex-col gap-5 ${PULSE}`}>
-            {CATEGORY_WIDTHS.slice(0, SKELETON_CATEGORY_ROWS).map(([name, amount], index) => (
-              <div key={index} className="flex flex-col gap-2.5">
-                <div className="flex justify-between">
-                  <Skeleton className={`h-3 ${name}`} />
-                  <Skeleton className={`h-3 ${amount}`} />
-                </div>
-                <Skeleton className="h-2 w-full" />
-              </div>
-            ))}
-          </div>
+          <CategoryRowsLoading />
         </Card>
 
         <Card className="flex flex-col p-5 tablet:p-6">
           <SectionTitle>Monthly spending</SectionTitle>
-          <div className={`mt-6 flex min-h-60 flex-1 items-end gap-3 desktop:gap-4 ${PULSE}`}>
-            {SKELETON_BAR_HEIGHTS.map((height, index) => (
-              <div key={index} className="flex h-full flex-1 items-end justify-center">
-                <div className="w-full max-w-14 rounded-t-[6px] bg-track" style={{ height: `${height}%` }} />
-              </div>
-            ))}
-          </div>
+          <ChartBarsLoading />
         </Card>
       </div>
 

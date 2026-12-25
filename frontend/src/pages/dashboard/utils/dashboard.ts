@@ -49,17 +49,22 @@ function sumExpenses(transactions: readonly Transaction[], from: string, to: str
   )
 }
 
+/** One bar of "Monthly spending": the month starting `from`, picked out when it is `selectedMonth`. */
+export function toMonthSpending(from: string, expenses: number, selectedMonth: string): MonthSpending {
+  const first = parseIsoDate(from) ?? new Date()
+  return {
+    from,
+    shortLabel: shortMonth.format(first),
+    label: longMonthYear.format(first),
+    expenses,
+    isSelected: from === selectedMonth,
+  }
+}
+
 function getMonthSpending(transactions: readonly Transaction[], monthStart: string): MonthSpending[] {
   return Array.from({ length: CHART_MONTH_COUNT }, (_, index) => {
-    const first = shiftMonth(monthStart, index - (CHART_MONTH_COUNT - 1))
-    const { from, to } = getMonthRange(first)
-    return {
-      from,
-      shortLabel: shortMonth.format(first),
-      label: longMonthYear.format(first),
-      expenses: sumExpenses(transactions, from, to),
-      isSelected: from === monthStart,
-    }
+    const { from, to } = getMonthRange(shiftMonth(monthStart, index - (CHART_MONTH_COUNT - 1)))
+    return toMonthSpending(from, sumExpenses(transactions, from, to), monthStart)
   })
 }
 

@@ -3,15 +3,20 @@ import { PlusIcon } from '../../components/icons'
 import { PageContainer } from '../../components/layout/PageContainer'
 import { PageHeader } from '../../components/layout/PageHeader'
 import { ButtonLink } from '../../components/ui/Button'
-import { Select } from '../../components/ui/Select'
 import { ROUTES } from '../../constants/routes'
 import { todayIsoDate } from '../../lib/date'
 import { getApiErrorMessage } from '../../services/apiError'
 import { useGetBudgetsQuery } from '../../services/budgetsApi'
-import { useGetDashboardIncomeQuery, useGetDashboardSpendingQuery } from '../../services/dashboardApi'
+import { useGetMonthlySpendingQuery } from '../../services/reportsApi'
+import {
+  useGetDashboardIncomeQuery,
+  useGetDashboardSpendingByCategoryQuery,
+  useGetDashboardSpendingQuery,
+} from '../../services/dashboardApi'
 import { useGetTransactionsQuery } from '../../services/transactionsApi'
 import type { Budget } from '../../types/budget'
 import type { Transaction } from '../../types/transaction'
+import { toBudgetProgress } from '../budgets/utils/budgetProgress'
 import { BudgetAlertsCard } from './components/BudgetAlertsCard'
 import { CategorySpendingCard } from './components/CategorySpendingCard'
 import { DashboardErrorCard } from './components/DashboardErrorCard'
@@ -19,7 +24,8 @@ import { DashboardActionsLoading, DashboardLoading, DashboardSubtitleLoading } f
 import { DashboardStatCards } from './components/DashboardStatCards'
 import { MonthlySpendingChart } from './components/MonthlySpendingChart'
 import { RecentTransactionsCard } from './components/RecentTransactionsCard'
-import type { LiveFigure } from './types'
+import { CHART_MONTH_COUNT } from './constants'
+import type { CategorySpendingRow, LiveFigure } from './types'
 import {
   buildDashboard,
   describeBudgetLeft,
@@ -27,6 +33,7 @@ import {
   getMonthName,
   getMonthOptions,
   getMonthStart,
+  toMonthSpending,
 } from './utils/dashboard'
 
 const NO_TRANSACTIONS: readonly Transaction[] = []
@@ -57,9 +64,11 @@ function toLiveFigure<T>(query: FigureQuery<T>, isUsed: boolean): LiveFigure<T> 
  * and budgets (GET /budgets). Without transactions nothing can be shown; if only budgets fail,
  * the budget cards say so and the rest of the page still shows.
  *
- * In the current month, Income and Spent this month come from GET /dashboard/income and
- * GET /dashboard/spending instead; those endpoints only cover the current month, so a past
- * month keeps the figures worked out here. Either card shows its own Retry if its call fails.
+ * In the current month, Income, Spent this month and Spending by category come from
+ * GET /dashboard/income, /dashboard/spending and /dashboard/spending-by-category instead; those
+ * endpoints only cover the current month, so a past month keeps the figures worked out here.
+ * The Monthly spending chart likewise uses GET /monthly-spending/6 for the current month.
+ * Each of those cards shows its own Retry if its call fails.
  */
 export default function DashboardPage() {
   const transactionsQuery = useGetTransactionsQuery()
@@ -80,10 +89,50 @@ export default function DashboardPage() {
   // Skipped for a past month: the API only covers the current one.
   const incomeQuery = useGetDashboardIncomeQuery(undefined, { skip: !summary.isCurrentMonth })
   const spendingQuery = useGetDashboardSpendingQuery(undefined, { skip: !summary.isCurrentMonth })
+  const categoryQuery = useGetDashboardSpendingByCategoryQuery(undefined, { skip: !summary.isCurrentMonth })
+
+  const categoryRows = useMemo<CategorySpendingRow[]>(() => {
+    if (!summary.isCurrentMonth) {
+      return summary.categories.map(({ budget, progress }) => ({
+        id: budget.id,
+        category: budget.category,
+        limit: budget.limit,
+        progress,
+      }))
+    }
+    return (categoryQuery.data ?? []).map(({ id, category, spent, limit, alertPercent }) => ({
+      id,
+      category,
+      limit,
+      progress: toBudgetProgress(spent, limit, alertPercent),
+    }))
+  }, [summary, categoryQuery.data])
 
   const budgetsError = budgetsQuery.isError
     ? { onRetry: () => void budgetsQuery.refetch(), isRetrying: budgetsQuery.isFetching }
     : null
+
+  // In the current month the card waits on its own call; a past month uses the budgets loaded above.
+  const isCategoryLoading = summary.isCurrentMonth && !categoryQuery.data && !categoryQuery.isError
+  let categoryError = budgetsError
+  if (summary.isCurrentMonth) {
+    categoryError =
+      categoryQuery.isError && !categoryQuery.data
+        ? { onRetry: () => void categoryQuery.refetch(), isRetrying: categoryQuery.isFetching }
+        : null
+  }
+
+  // GET /monthly-spending/6: the six months up to and including this one, oldest first, ₹0 months included.
+  const monthlyQuery = useGetMonthlySpendingQuery(CHART_MONTH_COUNT, { skip: !summary.isCurrentMonth })
+  const chartMonths = useMemo(() => {
+    if (!summary.isCurrentMonth) return summary.months
+    return (monthlyQuery.data ?? []).map((row) => toMonthSpending(row.from, row.expenses, month))
+  }, [summary, monthlyQuery.data, month])
+  const isChartLoading = summary.isCurrentMonth && !monthlyQuery.data && !monthlyQuery.isError
+  const chartError =
+    summary.isCurrentMonth && monthlyQuery.isError && !monthlyQuery.data
+      ? { onRetry: () => void monthlyQuery.refetch(), isRetrying: monthlyQuery.isFetching }
+      : null
 
   const renderSubtitle = () => {
     if (isLoading) return <DashboardSubtitleLoading />
@@ -126,8 +175,14 @@ export default function DashboardPage() {
         />
 
         <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-          <CategorySpendingCard categories={summary.categories} error={budgetsError} />
-          <MonthlySpendingChart months={summary.months} monthName={summary.monthName} isCurrentMonth={summary.isCurrentMonth} />
+          <CategorySpendingCard categories={categoryRows} isLoading={isCategoryLoading} error={categoryError} />
+          <MonthlySpendingChart
+            months={chartMonths}
+            monthName={summary.monthName}
+            isCurrentMonth={summary.isCurrentMonth}
+            isLoading={isChartLoading}
+            error={chartError}
+          />
         </div>
 
         <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">

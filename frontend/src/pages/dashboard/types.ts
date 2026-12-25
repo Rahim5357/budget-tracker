@@ -8,6 +8,15 @@ export interface CategorySpending {
   progress: BudgetProgress
 }
 
+/** One row of "Spending by category": a monthly budget and what has been spent of it. */
+export interface CategorySpendingRow {
+  /** The budget's id. */
+  id: string
+  category: string
+  limit: number
+  progress: BudgetProgress
+}
+
 /** All monthly budgets together for the chosen month. */
 export interface BudgetOverview {
   limit: number
