@@ -133,6 +133,12 @@ class DashboardSpending(BaseModel):
     is_raised: bool  # True when spending is higher than the same days last month
     last_month: str  # e.g. "November"
 
+class DashboardSpendingByCategory(BaseModel):
+    """One monthly budget with what has been spent against it this month so far."""
+    category: str  # the budget's category, e.g. "Food & groceries"
+    spending: float  # spent in that category from the 1st of this month through today; 0 if nothing
+    budget: float  # the budget's monthly limit
+
 # Generic API response model
 class ApiResponse(BaseModel, Generic[T]):
     """Standard shape for every API response."""
