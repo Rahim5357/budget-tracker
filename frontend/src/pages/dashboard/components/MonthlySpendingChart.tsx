@@ -1,14 +1,21 @@
 import { Card } from '../../../components/ui/Card'
 import { cn } from '../../../lib/cn'
 import { formatCurrency } from '../../../lib/format'
+import { CHART_MONTH_COUNT } from '../constants'
 import type { MonthSpending } from '../types'
 import { formatChartAmount } from '../utils/dashboard'
+import { ChartBarsLoading } from './DashboardLoading'
+import { SectionError } from './SectionError'
 
 interface MonthlySpendingChartProps {
   months: readonly MonthSpending[]
   /** "December" */
   monthName: string
   isCurrentMonth: boolean
+  /** The figures are still loading: placeholder bars in place of the chart. */
+  isLoading: boolean
+  /** The figures failed to load: shows a retry in place of the chart. */
+  error: { onRetry: () => void; isRetrying: boolean } | null
 }
 
 /** Height of a bar as a share of the tallest one. A value above zero always shows a sliver. */
@@ -18,16 +25,39 @@ function barHeight(value: number, max: number): string {
 }
 
 /** Spending in each of the last six months, with the chosen month picked out. */
-export function MonthlySpendingChart({ months, monthName, isCurrentMonth }: MonthlySpendingChartProps) {
-  const max = Math.max(...months.map((month) => month.expenses), 0)
-
-  return (
-    <Card className="flex flex-col p-5 tablet:p-6">
+export function MonthlySpendingChart({ months, monthName, isCurrentMonth, isLoading, error }: MonthlySpendingChartProps) {
+  const header = (
+    <>
       <h2 className="font-display text-section font-semibold text-ink">Monthly spending</h2>
       <p className="mt-0.5 text-helper text-ink-muted">
-        Last {months.length} months · {monthName}
+        Last {CHART_MONTH_COUNT} months · {monthName}
         {isCurrentMonth ? ' to date' : ''}
       </p>
+    </>
+  )
+
+  if (error || isLoading) {
+    return (
+      <Card className="flex flex-col p-5 tablet:p-6">
+        {header}
+        {error ? (
+          <div className="mt-6 flex flex-1 flex-col">
+            <SectionError title="Monthly spending didn’t load" {...error} />
+          </div>
+        ) : (
+          <div role="status" className="flex flex-1 flex-col">
+            <span className="sr-only">Loading monthly spending…</span>
+            <ChartBarsLoading />
+          </div>
+        )}
+      </Card>
+    )
+  }
+
+  const max = Math.max(...months.map((month) => month.expenses), 0)
+  return (
+    <Card className="flex flex-col p-5 tablet:p-6">
+      {header}
 
       {/* Top padding leaves room for the tallest bar's label. */}
       <ul
