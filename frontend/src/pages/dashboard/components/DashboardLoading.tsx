@@ -34,6 +34,19 @@ export function CategoryRowsLoading() {
   )
 }
 
+/** Placeholder bars for "Monthly spending", here and while that chart loads on its own. */
+export function ChartBarsLoading() {
+  return (
+    <div aria-hidden="true" className={`mt-6 flex min-h-60 flex-1 items-end gap-3 desktop:gap-4 ${PULSE}`}>
+      {SKELETON_BAR_HEIGHTS.map((height, index) => (
+        <div key={index} className="flex h-full flex-1 items-end justify-center">
+          <div className="w-full max-w-14 rounded-t-[6px] bg-track" style={{ height: `${height}%` }} />
+        </div>
+      ))}
+    </div>
+  )
+}
+
 /** Placeholder for the header's month menu and Add transaction button. */
 export function DashboardActionsLoading() {
   return (
@@ -69,13 +82,7 @@ export function DashboardLoading() {
 
         <Card className="flex flex-col p-5 tablet:p-6">
           <SectionTitle>Monthly spending</SectionTitle>
-          <div className={`mt-6 flex min-h-60 flex-1 items-end gap-3 desktop:gap-4 ${PULSE}`}>
-            {SKELETON_BAR_HEIGHTS.map((height, index) => (
-              <div key={index} className="flex h-full flex-1 items-end justify-center">
-                <div className="w-full max-w-14 rounded-t-[6px] bg-track" style={{ height: `${height}%` }} />
-              </div>
-            ))}
-          </div>
+          <ChartBarsLoading />
         </Card>
       </div>
 
