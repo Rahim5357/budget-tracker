@@ -1,5 +1,6 @@
 import { AlertCircleIcon, AlertTriangleIcon, CheckCircleIcon } from '../../../components/icons'
 import { Card } from '../../../components/ui/Card'
+import { Skeleton } from '../../../components/ui/Skeleton'
 import { cn } from '../../../lib/cn'
 import type { BudgetAlert, BudgetAlertTone } from '../types'
 import { SectionError } from './SectionError'
@@ -13,14 +14,25 @@ interface BudgetAlertsCardProps {
   alerts: readonly BudgetAlert[]
   /** False when no monthly budgets are set, so there is nothing to warn about yet. */
   hasBudgets: boolean
-  /** Budgets failed to load: shows a retry in place of the alerts. */
+  /** The budget figures are still loading: placeholders in place of the alerts. */
+  isLoading: boolean
+  /** The budget figures failed to load: shows a retry in place of the alerts. */
   error: { onRetry: () => void; isRetrying: boolean } | null
 }
 
 /** Budgets that are over, full or past their alert level this month. */
-export function BudgetAlertsCard({ alerts, hasBudgets, error }: BudgetAlertsCardProps) {
+export function BudgetAlertsCard({ alerts, hasBudgets, isLoading, error }: BudgetAlertsCardProps) {
   const renderBody = () => {
     if (error) return <SectionError title="Alerts didn’t load" {...error} />
+    if (isLoading) {
+      return (
+        <div role="status" className="flex flex-col gap-3 animate-pulse motion-reduce:animate-none">
+          <span className="sr-only">Loading budget alerts…</span>
+          <Skeleton shape="control" className="h-16 w-full" />
+          <Skeleton shape="control" className="h-16 w-full" />
+        </div>
+      )
+    }
     if (alerts.length === 0) {
       return (
         <p className="flex flex-1 items-center gap-3 rounded-control bg-primary-tint px-4 py-4 text-body text-ink-secondary">

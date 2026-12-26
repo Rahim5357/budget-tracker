@@ -6,7 +6,7 @@ import type { Budget } from '../../../types/budget'
 import type { Transaction } from '../../../types/transaction'
 import { getBudgetProgressInRange } from '../../budgets/utils/budgetProgress'
 import { CHART_MONTH_COUNT, MONTH_OPTION_COUNT, RECENT_TRANSACTION_COUNT } from '../constants'
-import type { BudgetAlert, BudgetOverview, CategorySpending, DashboardSummary, MonthSpending } from '../types'
+import type { BudgetAlert, BudgetOverview, CategorySpendingRow, DashboardSummary, MonthSpending } from '../types'
 
 const LOCALE = 'en-IN'
 const shortMonth = new Intl.DateTimeFormat(LOCALE, { month: 'short' })
@@ -68,10 +68,11 @@ function getMonthSpending(transactions: readonly Transaction[], monthStart: stri
   })
 }
 
-function getBudgetOverview(categories: readonly CategorySpending[]): BudgetOverview | null {
-  if (categories.length === 0) return null
-  const limit = roundToPaise(categories.reduce((sum, { budget }) => sum + budget.limit, 0))
-  const spent = roundToPaise(categories.reduce((sum, { progress }) => sum + progress.spent, 0))
+/** All monthly budgets added together, for Budget remaining and the subtitle; null without any. */
+export function getBudgetOverview(rows: readonly CategorySpendingRow[]): BudgetOverview | null {
+  if (rows.length === 0) return null
+  const limit = roundToPaise(rows.reduce((sum, row) => sum + row.limit, 0))
+  const spent = roundToPaise(rows.reduce((sum, { progress }) => sum + progress.spent, 0))
   return { limit, spent, left: roundToPaise(limit - spent), percent: limit > 0 ? (spent / limit) * 100 : 0 }
 }
 
@@ -80,32 +81,33 @@ function pluralDays(days: number): string {
 }
 
 /** Budgets at or past their alert level: over budget first, then the fullest (by share of the limit). */
-function getBudgetAlerts(categories: readonly CategorySpending[], daysLeft: number | null): BudgetAlert[] {
-  return categories
+/** Budgets over, full or past their alert level, over first, then the fullest. */
+export function getBudgetAlerts(rows: readonly CategorySpendingRow[], daysLeft: number | null): BudgetAlert[] {
+  return rows
     .filter(({ progress }) => progress.status !== 'on-track')
     .sort((a, b) => {
       const aOver = a.progress.status === 'over' ? 1 : 0
       const bOver = b.progress.status === 'over' ? 1 : 0
       return bOver - aOver || b.progress.percent - a.progress.percent
     })
-    .map(({ budget, progress }): BudgetAlert => {
-      const limit = formatCurrency(budget.limit)
+    .map(({ id, category, limit: limitAmount, progress }): BudgetAlert => {
+      const limit = formatCurrency(limitAmount)
       if (progress.status === 'over') {
         return {
-          id: budget.id,
+          id,
           tone: 'danger',
-          title: `${budget.category} is over budget`,
+          title: `${category} is over budget`,
           detail: `${formatCurrency(roundToPaise(-progress.left))} over the ${limit} limit`,
         }
       }
       if (progress.status === 'full') {
-        return { id: budget.id, tone: 'warning', title: `${budget.category} has hit its limit`, detail: `Nothing left of ${limit}` }
+        return { id, tone: 'warning', title: `${category} has hit its limit`, detail: `Nothing left of ${limit}` }
       }
       const left = formatCurrency(roundToPaise(progress.left))
       return {
-        id: budget.id,
+        id,
         tone: 'warning',
-        title: `${budget.category} at ${Math.round(progress.percent)}%`,
+        title: `${category} at ${Math.round(progress.percent)}%`,
         detail: daysLeft ? `${left} left for ${pluralDays(daysLeft)}` : `${left} left of ${limit}`,
       }
     })
@@ -160,10 +162,9 @@ export function buildDashboard(
     previousMonthName: longMonth.format(previousFirst),
     saved: roundToPaise(income - expenses),
     categories,
-    budget: getBudgetOverview(categories),
+    daysLeft,
     months: getMonthSpending(transactions, monthStart),
     recent: byNewest.slice(0, RECENT_TRANSACTION_COUNT),
-    alerts: getBudgetAlerts(categories, daysLeft),
   }
 }
 
@@ -197,8 +198,9 @@ export function getMonthName(isoDate: string): string {
 }
 
 /** The subtitle's budget part: "₹3,660 left in this month’s budget", or null without monthly budgets. */
-export function describeBudgetLeft(summary: DashboardSummary): string | null {
-  const { budget, isCurrentMonth, monthName } = summary
+/** "₹4,200 left in this month’s budget" or "₹800 over this month’s budget"; null without budgets. */
+export function describeBudgetLeft(budget: BudgetOverview | null, summary: DashboardSummary): string | null {
+  const { isCurrentMonth, monthName } = summary
   if (!budget) return null
   const whose = isCurrentMonth ? 'this month’s' : `${monthName}’s`
   return budget.left >= 0

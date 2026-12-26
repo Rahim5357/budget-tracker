@@ -25,10 +25,12 @@ import { DashboardStatCards } from './components/DashboardStatCards'
 import { MonthlySpendingChart } from './components/MonthlySpendingChart'
 import { RecentTransactionsCard } from './components/RecentTransactionsCard'
 import { CHART_MONTH_COUNT } from './constants'
-import type { CategorySpendingRow, LiveFigure } from './types'
+import type { BudgetOverview, CategorySpendingRow, LiveFigure } from './types'
 import {
   buildDashboard,
   describeBudgetLeft,
+  getBudgetAlerts,
+  getBudgetOverview,
   formatDayRange,
   getMonthName,
   getMonthOptions,
@@ -68,7 +70,8 @@ function toLiveFigure<T>(query: FigureQuery<T>, isUsed: boolean): LiveFigure<T> 
  * GET /dashboard/income, /dashboard/spending and /dashboard/spending-by-category instead; those
  * endpoints only cover the current month, so a past month keeps the figures worked out here.
  * The Monthly spending chart likewise uses GET /monthly-spending/6 for the current month.
- * Each of those cards shows its own Retry if its call fails.
+ * Budget alerts, Budget remaining and the subtitle's budget left use the same rows as Spending by
+ * category. Each of those cards shows its own Retry if its call fails.
  */
 export default function DashboardPage() {
   const transactionsQuery = useGetTransactionsQuery()
@@ -108,18 +111,22 @@ export default function DashboardPage() {
     }))
   }, [summary, categoryQuery.data])
 
-  const budgetsError = budgetsQuery.isError
-    ? { onRetry: () => void budgetsQuery.refetch(), isRetrying: budgetsQuery.isFetching }
-    : null
-
-  // In the current month the card waits on its own call; a past month uses the budgets loaded above.
-  const isCategoryLoading = summary.isCurrentMonth && !categoryQuery.data && !categoryQuery.isError
-  let categoryError = budgetsError
-  if (summary.isCurrentMonth) {
-    categoryError =
-      categoryQuery.isError && !categoryQuery.data
-        ? { onRetry: () => void categoryQuery.refetch(), isRetrying: categoryQuery.isFetching }
-        : null
+  // Spending by category, Budget alerts, Budget remaining and the subtitle all read these rows, so they
+  // always agree and load or fail together: GET /dashboard/spending-by-category in the current month,
+  // GET /budgets for a past month.
+  const rowsQuery = summary.isCurrentMonth ? categoryQuery : budgetsQuery
+  const isRowsLoading = !rowsQuery.data && !rowsQuery.isError
+  const rowsError =
+    rowsQuery.isError && !rowsQuery.data
+      ? { onRetry: () => void rowsQuery.refetch(), isRetrying: rowsQuery.isFetching }
+      : null
+  const budgetOverview = useMemo(() => getBudgetOverview(categoryRows), [categoryRows])
+  const alerts = useMemo(() => getBudgetAlerts(categoryRows, summary.daysLeft), [categoryRows, summary.daysLeft])
+  const budgetFigure: LiveFigure<BudgetOverview | null> = {
+    data: isRowsLoading || rowsError ? undefined : budgetOverview,
+    isError: rowsError !== null,
+    onRetry: rowsError?.onRetry ?? (() => {}),
+    isRetrying: rowsError?.isRetrying ?? false,
   }
 
   // GET /monthly-spending/6: the six months up to and including this one, oldest first, ₹0 months included.
@@ -137,7 +144,7 @@ export default function DashboardPage() {
   const renderSubtitle = () => {
     if (isLoading) return <DashboardSubtitleLoading />
     if (transactionsQuery.isError) return undefined
-    const budgetLeft = describeBudgetLeft(summary)
+    const budgetLeft = isRowsLoading || rowsError ? null : describeBudgetLeft(budgetOverview, summary)
     return [formatDayRange(summary.from, summary.to), budgetLeft].filter(Boolean).join(' · ')
   }
 
@@ -169,13 +176,13 @@ export default function DashboardPage() {
       <div className="flex flex-col gap-5">
         <DashboardStatCards
           summary={summary}
-          isBudgetsError={budgetsQuery.isError}
+          budget={budgetFigure}
           income={toLiveFigure(incomeQuery, summary.isCurrentMonth)}
           spending={toLiveFigure(spendingQuery, summary.isCurrentMonth)}
         />
 
         <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]">
-          <CategorySpendingCard categories={categoryRows} isLoading={isCategoryLoading} error={categoryError} />
+          <CategorySpendingCard categories={categoryRows} isLoading={isRowsLoading} error={rowsError} />
           <MonthlySpendingChart
             months={chartMonths}
             monthName={summary.monthName}
@@ -187,7 +194,12 @@ export default function DashboardPage() {
 
         <div className="grid gap-5 desktop:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
           <RecentTransactionsCard transactions={summary.recent} monthName={summary.monthName} />
-          <BudgetAlertsCard alerts={summary.alerts} hasBudgets={summary.categories.length > 0} error={budgetsError} />
+          <BudgetAlertsCard
+            alerts={alerts}
+            hasBudgets={categoryRows.length > 0}
+            isLoading={isRowsLoading}
+            error={rowsError}
+          />
         </div>
       </div>
     )
