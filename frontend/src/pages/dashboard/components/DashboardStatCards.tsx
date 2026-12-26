@@ -156,8 +156,10 @@ function getOverviewStatus({ spent, limit, percent }: BudgetOverview): BudgetSta
   return percent >= BUDGET_WARNING_PERCENT ? 'near-limit' : 'on-track'
 }
 
-function BudgetRemainingCard({ budget, isBudgetsError }: { budget: BudgetOverview | null; isBudgetsError: boolean }) {
-  if (isBudgetsError) return <StatCard label="Budget remaining" value="—" detail="Couldn’t load budgets" />
+/** From the same rows as Spending by category; null data means no monthly budgets are set. */
+function BudgetRemainingCard({ figure }: { figure: LiveFigure<BudgetOverview | null> }) {
+  if (figure.data === undefined) return <LiveFigureFallback label="Budget remaining" index={2} figure={figure} />
+  const budget = figure.data
   if (!budget) return <StatCard label="Budget remaining" value="—" detail="No monthly budgets set" />
 
   const status = getOverviewStatus(budget)
@@ -205,8 +207,8 @@ function SavedCard({ summary, income: liveIncome, spending: liveSpending }: Save
 
 interface DashboardStatCardsProps {
   summary: DashboardSummary
-  /** Budgets failed to load: the Budget remaining card says so. */
-  isBudgetsError: boolean
+  /** All monthly budgets added together, from the same rows as Spending by category. */
+  budget: LiveFigure<BudgetOverview | null>
   /** From GET /dashboard/income in the current month; null for a past month. */
   income: LiveFigure<DashboardIncome> | null
   /** From GET /dashboard/spending in the current month; null for a past month. */
@@ -214,12 +216,12 @@ interface DashboardStatCardsProps {
 }
 
 /** The four figures across the top: income, spending, budget left and savings for the month. */
-export function DashboardStatCards({ summary, isBudgetsError, income, spending }: DashboardStatCardsProps) {
+export function DashboardStatCards({ summary, budget, income, spending }: DashboardStatCardsProps) {
   return (
     <section aria-label="This month in numbers" className="grid gap-4 tablet:grid-cols-2 desktop:grid-cols-4">
       <IncomeCard summary={summary} live={income} />
       <SpentCard summary={summary} live={spending} />
-      <BudgetRemainingCard budget={summary.budget} isBudgetsError={isBudgetsError} />
+      <BudgetRemainingCard figure={budget} />
       <SavedCard summary={summary} income={income} spending={spending} />
     </section>
   )

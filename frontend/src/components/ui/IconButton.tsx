@@ -6,19 +6,28 @@ interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 
   icon: IconComponent
   /** Read out by screen readers and shown as a tooltip, since there is no visible text. */
   label: string
+  /** "danger" for a destructive action such as delete: red, with a red hover. */
+  tone?: IconButtonTone
 }
 
-export function IconButton({ icon: Icon, label, className, type = 'button', ...rest }: IconButtonProps) {
+type IconButtonTone = 'neutral' | 'danger'
+
+const TONE_CLASSES: Record<IconButtonTone, string> = {
+  neutral: 'text-ink-secondary hover:bg-background hover:text-ink disabled:hover:text-ink-secondary',
+  danger: 'text-danger hover:bg-danger-bg disabled:hover:text-danger',
+}
+
+export function IconButton({ icon: Icon, label, tone = 'neutral', className, type = 'button', ...rest }: IconButtonProps) {
   return (
     <button
       type={type}
       aria-label={label}
       title={label}
       className={cn(
-        'inline-flex size-8 items-center justify-center rounded-nav text-ink-secondary transition-colors',
-        'hover:bg-background hover:text-ink',
+        'inline-flex size-8 items-center justify-center rounded-nav transition-colors',
         'focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary',
-        'disabled:cursor-not-allowed disabled:hover:bg-transparent disabled:hover:text-ink-secondary',
+        'disabled:cursor-not-allowed disabled:hover:bg-transparent',
+        TONE_CLASSES[tone],
         className,
       )}
       {...rest}
