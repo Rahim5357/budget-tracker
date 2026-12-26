@@ -84,12 +84,10 @@ export interface DashboardSummary {
   saved: number
   /** Monthly budgets, biggest limit first. */
   categories: CategorySpending[]
-  /** Null when there are no monthly budgets. */
-  budget: BudgetOverview | null
+  /** Days left in the month after today; null for a past month. */
+  daysLeft: number | null
   /** The six months up to and including the chosen one, oldest first. */
   months: MonthSpending[]
   /** The latest transactions in the month, newest first. */
   recent: Transaction[]
-  /** Over budget first, then the fullest. */
-  alerts: BudgetAlert[]
 }
